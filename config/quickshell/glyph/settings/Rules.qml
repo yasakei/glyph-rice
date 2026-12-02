@@ -6,8 +6,9 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 
 // house rules: ~/.config/demonshot/rules.json -- the single source of truth for settings.
-// Editing from Settings writes the file (writeAdapter) and calls the needed apply itself. applyAll is called only by shell.qml at startup:
-// the lock (lock.qml) also reads Theme -> Rules, but applies nothing
+// Editing from Settings writes the file (writeAdapter) and calls the needed apply itself. glyph never calls applyAll:
+// Theme.apply is the one writer of its decoration (windows() would reset glyph's rounding to rules.json's 0).
+// The lock (lock.qml) reads Theme -> Rules too, but applies nothing.
 Singleton {
     id: root
 

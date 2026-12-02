@@ -70,7 +70,7 @@ ShellRoot {
         Rules.monitor();
         Rules.input();
         Rules.motion();
-        Theme.apply();
+        Theme.apply(true); // true: the reload dropped blur from the windows already on screen
     }
     Connections {
         target: Hyprland

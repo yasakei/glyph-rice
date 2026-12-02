@@ -113,25 +113,34 @@ Singleton {
     // Back to demonshot: `rice switch` runs hyprctl reload, its applyAll repaints
     function hypr(lua) { Quickshell.execDetached(["hyprctl", "eval", lua]); }
 
+    // blur is one global option, but hypr only re-blurs regions it considers damaged: toggling it (ultra/game, a reload)
+    // leaves the windows already on screen flat until they are moved. A renderer reload re-attaches it everywhere.
+    property bool _blurApplied: true // what the last apply() left in hypr -- a flip needs that reload
+
     // kitty includes this file after its own colors (include in kitty.conf); demonshot writes its palette there too
     FileView { id: kitty; path: Quickshell.env("HOME") + "/.config/demonshot/kitty.conf"; printErrors: false }
     // 16 ANSI from the concept: pastel only for the terminal. In the light theme 0<->15 and 7<->8, so white is not lost on white
     readonly property var ansi: ["#0E0E0E", "#D71921", "#9BB59A", "#D9C38A", "#8EA3C2", "#B79BC2", "#8FB8B8", "#C9C9C9",
                                  "#4A4A4A", "#F0434B", "#B5CCB4", "#E8D6A8", "#AABBD4", "#CDB6D6", "#ABCDCD", "#F2F2F2"]
 
-    function apply() {
+    // repaintAll -- shell.qml after a config reload: hypr re-creates the decorations and the windows on screen lose blur
+    function apply(repaintAll) {
         // game mode (Rules.store.game) -- on top of the settings, like ultra: border 1, no gaps or rounding, tearing for
         // windows with immediate (games, hyprland/rules.lua). Exit -- your values return, allow_tearing -- false, as in general.lua
         const r = Rules.store, g = r.game;
         const c = x => `"rgb(${hex(x)})"`;
         // shadow: in dark -- a barely visible white glow, in light -- a soft black
         const shadow = light ? "rgba(0000002E)" : `rgba(${hex(fg)}1A)`;
+        const blur = Rules.blurOn;
+        // same eval chunk, so the reload cannot land before the option it repairs
+        const repair = (repaintAll || blur !== _blurApplied) ? " hl.dispatch(hl.dsp.force_renderer_reload())" : "";
         hypr(`hl.config({ general = { gaps_in = ${g ? 0 : r.gapsIn}, gaps_out = ${g ? 0 : r.gapsOut}, border_size = ${g ? 1 : r.border}, allow_tearing = ${g}, `
            + `col = { active_border = ${c(fg)}, inactive_border = ${c(s3)} } }, `
-           + `decoration = { rounding = ${g ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
+           + `decoration = { rounding = ${g ? 0 : st.rounding}, blur = { enabled = ${blur} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
            + `group = { col = { border_active = ${c(fg)}, border_inactive = ${c(s3)}, border_locked_active = ${c(fg)}, border_locked_inactive = ${c(mute)} }, `
            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
-           + `misc = { background_color = ${c(bg)} } })`);
+           + `misc = { background_color = ${c(bg)} } })` + repair);
+        _blurApplied = blur;
 
         const a = light ? [15, 1, 2, 3, 4, 5, 6, 8, 7, 9, 10, 11, 12, 13, 14, 0].map(i => ansi[i]) : ansi;
         kitty.setText("# glyph: written by Theme.apply(), do not edit by hand\n" + [
