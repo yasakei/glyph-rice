@@ -5,5 +5,5 @@ import qs
 Text {
     property real px: 12
     font { family: Theme.mono; pixelSize: px; letterSpacing: px * 0.14; capitalization: Font.AllUppercase }
-    color: Theme.grey
+    color: Theme.materialColor(this, "grey")
 }

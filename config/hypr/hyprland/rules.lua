@@ -32,11 +32,11 @@ hl.window_rule({ match = { class = "PandoraLauncher", title = "Minecraft Game Ou
 
 hl.window_rule({ match = { tag = "float" }, float = true })
 
--- Opaque Apps (Terminal, Image Viewers, Creative Software, Games) as they prefer native transparency as required
+-- Keep opaque-only applications opaque; Kitty supplies its own background alpha.
 hl.window_rule({
     match = {
         class =
-        "kitty|equibop|org.quickshell|imv|swappy|krita|gimp|inkscape|darktable|resolve|kdenlive|shotcut|blender|godot|(steam_app_(default|[0-9]+))|gamescope",
+        "equibop|org.quickshell|imv|swappy|krita|gimp|inkscape|darktable|resolve|kdenlive|shotcut|blender|godot|(steam_app_(default|[0-9]+))|gamescope",
     },
     tag   = "+opaque_app",
 })
@@ -133,3 +133,13 @@ hl.layer_rule({ match = { namespace = "demonshot-.*" }, no_anim = true })
 -- the power menu has no animation of its own -- a soft fade
 hl.layer_rule({ match = { namespace = "glyph-power" }, animation = "fade" })
 hl.layer_rule({ match = { namespace = "glyph-(launcher|edge|island|buds|quick|home|bar|caffeine|shot|clip|charms|vpn|deck|prefs|hot|cal|wall|back)" }, no_anim = true })
+
+-- Glyph shell surfaces: use compositor backdrop blur, including child popups.
+hl.layer_rule({
+    name = "glyph-shell-surfaces",
+    match = { namespace = "glyph-(bar|deck|quick|launcher|prefs|clip|charms|cal|vpn|buds|power|island|edge).*" },
+    blur = true,
+    blur_popups = true,
+    ignore_alpha = 0.001,
+    no_anim = true,
+})

@@ -20,31 +20,38 @@ PanelWindow {
     property bool open: false
     // peeked -- opened by hovering the right edge (Hot): does not take the keyboard, cursor left the panel -- closes by itself
     property bool peeked: false
-    function toggle() { peeked = false; open = !open; }
-    function close() { open = false; }
-    // click inside -- panel pinned: then closes as usual (esc, outside), hover no longer decides
+    property bool pendingOpen: false
+    function showMenu(hover) {
+        peeked = hover;
+        pendingOpen = true;
+        const sc = screen ?? Quickshell.screens[0];
+        backdrop.sample((sc?.x ?? 0) + (sc?.width ?? 1920) - 484 * Theme.s, (sc?.y ?? 0) + Math.max(0, (sc?.height ?? 1080) - panel.height * Theme.s - 14 * Theme.s), 470 * Theme.s, Math.min(panel.height * Theme.s, sc?.height ?? 1080));
+    }
+    MenuBackdrop { id: backdrop; onReady: { if (root.pendingOpen) { root.pendingOpen = false; root.open = true; } } }
+    function toggle() { if (open || pendingOpen) close(); else showMenu(false); }
+    function close() { pendingOpen = false; backdrop.cancel(); open = false; Theme.menuClosed(); }
+    // Clicking enables keyboard controls; moving away still closes like the top dashboard.
     function pin() { peeked = false; }
     function peek() {
-        if (open) return;
-        peeked = true;
-        open = true;
+        if (open || pendingOpen || !Theme.canHover()) return;
+        showMenu(true);
     }
     // open list: "wifi" | "bt" -- under the pills (Picker), "rec" -- under the tiles (Rec), "" -- nothing
     property string pick: ""
     onOpenChanged: if (open) Sys.earRun([]); else pick = ""
-    // cursor 500 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
+    // cursor 300 ms outside the panel and the Hot strip -- close. seen: Hyprland does not report the cursor to a fresh surface until the mouse moves --
     // until the first movement it is unknown where it is, and the panel waits (otherwise with a still cursor it would open and immediately close)
-    Timer { interval: 500; running: root.open && root.peeked && seen.hovered && !keep.hovered && !edge.hovered; onTriggered: root.close() }
+    Timer { interval: 300; running: root.open && seen.hovered && !keep.hovered && !edge.hovered; onTriggered: root.close() }
 
     property real t: open ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.open; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
 
-    visible: t > 0
+    visible: root.open
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open && !peeked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible && !peeked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "glyph-quick"
 
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
@@ -56,12 +63,14 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: 0.35 * root.t
+        opacity: (Theme.glass ? 0 : 0.35) * root.t
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
 
     Stage {
         id: stage
+        property bool materialLight: backdrop.light
+        property real materialOpacity: backdrop.strength
         HoverHandler { id: seen }
         // hover zone: the panel and the strip to the screen edge -- the cursor at the very edge is not considered "left", otherwise it would close
         // and immediately open. The panel is inside the zone, not a sibling: the button's HoverHandler (mode cells, Picker rows) cancels
@@ -71,15 +80,16 @@ PanelWindow {
             width: panel.width + panel.anchors.rightMargin
             height: panel.height + 14
             HoverHandler { id: keep }
-            Rectangle {
+            GlassSurface {
                 id: panel
-                anchors { right: parent.right; rightMargin: 14 - 24 * (1 - root.t); bottom: parent.bottom; bottomMargin: 14 }
+                anchors { right: parent.right; rightMargin: 14 - (panel.width + 14) * (1 - root.t); bottom: parent.bottom; bottomMargin: 14 }
                 width: 470
                 height: col.height + 44
-                opacity: root.t
+                opacity: root.open ? 1 : 0
+                transform: MenuMotion { opened: root.open; origin.x: panel.width; origin.y: panel.height / 2 }
                 radius: 36
-                color: Theme.s1
-                border { width: 1; color: Theme.s2 }
+                color: Theme.materialColor(this, "menuSurface")
+                border { width: 1; color: Theme.materialColor(this, "s2") }
                 focus: true
                 Keys.onEscapePressed: root.close()
                 MouseArea { anchors.fill: parent } // clicking the panel does not close it
@@ -147,7 +157,7 @@ PanelWindow {
                                 anchors.right: parent.right
                                 rightPadding: 6
                                 text: ["l", "r", "case"].filter(k => Sys.ear?.[k] !== undefined).map(k => `${k} ${Sys.ear[k]}`).join(" · ")
-                                color: Theme.fg
+                                color: Theme.materialColor(this, "fg")
                             }
                         }
                         Rectangle {
@@ -155,7 +165,7 @@ PanelWindow {
                             width: parent.width
                             height: 54
                             radius: 27
-                            color: Theme.s2
+                            color: Theme.materialColor(this, "s2")
                             readonly property real cell: (width - 12) / Sys.ancModes.length
                             readonly property int at: Sys.ancModes.findIndex(m => m[0] === Sys.ear?.mode)
                             Rectangle {
@@ -165,7 +175,7 @@ PanelWindow {
                                 width: anc.cell
                                 height: parent.height - 12
                                 radius: height / 2
-                                color: Theme.fg
+                                color: Theme.materialColor(this, "fg")
                                 Behavior on x { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                             }
                             Repeater {
@@ -177,7 +187,7 @@ PanelWindow {
                                     x: 6 + anc.cell * index
                                     width: anc.cell
                                     height: anc.height
-                                    Lb { anchors.centerIn: parent; text: am.modelData[1]; color: anc.at === am.index ? Theme.ink : Theme.grey }
+                                    Lb { anchors.centerIn: parent; text: am.modelData[1]; color: anc.at === am.index ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "grey") }
                                     TapHandler { onTapped: { root.pin(); Sys.setAnc(am.modelData[0]); } }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                 }
@@ -215,7 +225,7 @@ PanelWindow {
                             width: parent.width - game.width - 12
                             height: 54
                             radius: 27
-                            color: Theme.s2
+                            color: Theme.materialColor(this, "s2")
                             readonly property real cell: (width - 12) / Rules.modeCount
                             Rectangle {
                                 x: 6 + modes.cell * Rules.mode
@@ -223,7 +233,7 @@ PanelWindow {
                                 width: modes.cell
                                 height: parent.height - 12
                                 radius: height / 2
-                                color: Theme.fg
+                                color: Theme.materialColor(this, "fg")
                                 Behavior on x { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                             }
                             Repeater {
@@ -249,11 +259,11 @@ PanelWindow {
                                                     width: 4
                                                     height: 6 + index * 4
                                                     radius: 2
-                                                    color: index <= mc.index ? (mc.on ? Theme.ink : Theme.fg) : (mc.on ? Theme.mute : Theme.s3)
+                                                    color: index <= mc.index ? (mc.on ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")) : (mc.on ? Theme.materialColor(this, "mute") : Theme.materialColor(this, "s3"))
                                                 }
                                             }
                                         }
-                                        Lb { anchors.verticalCenter: parent.verticalCenter; text: Rules.modes[mc.index].short; color: mc.on ? Theme.ink : Theme.grey }
+                                        Lb { anchors.verticalCenter: parent.verticalCenter; text: Rules.modes[mc.index].short; color: mc.on ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "grey") }
                                     }
                                     TapHandler { onTapped: { root.pin(); Rules.setMode(mc.index); } }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -265,9 +275,9 @@ PanelWindow {
                             width: 54
                             height: 54
                             radius: 27
-                            color: Rules.store.game ? Theme.fg : Theme.s2
+                            color: Rules.store.game ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "s2")
                             Behavior on color { ColorAnimation { duration: Theme.t } }
-                            Icon { anchors.centerIn: parent; text: "\u{F0297}"; font.pixelSize: 22; color: Rules.store.game ? Theme.ink : Theme.fg }
+                            Icon { anchors.centerIn: parent; text: "\u{F0297}"; font.pixelSize: 22; color: Rules.store.game ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg") }
                             TapHandler { onTapped: { root.pin(); Rules.store.game = !Rules.store.game; } }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                         }
@@ -279,12 +289,12 @@ PanelWindow {
                         width: parent.width
                         height: 86
                         radius: 30
-                        color: Theme.s2
+                        color: Theme.materialColor(this, "s2")
                         Art { id: mart; x: 12; anchors.verticalCenter: parent.verticalCenter; width: 62; height: 62; step: 4; url: Media.player?.trackArtUrl ?? "" }
                         Column {
                             anchors { left: mart.right; leftMargin: 16; right: mctl.left; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackTitle || "Nothing on"; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: Theme.fg }
-                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 13 } color: Theme.grey }
+                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackTitle || "Nothing on"; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: Theme.materialColor(this, "fg") }
+                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 13 } color: Theme.materialColor(this, "grey") }
                         }
                         Controls { id: mctl; anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter } size: 20; play: 44 }
                     }
@@ -298,7 +308,7 @@ PanelWindow {
                             rightPadding: 6
                             visible: Notes.list.length > 0
                             text: "clear all"
-                            color: Theme.fg
+                            color: Theme.materialColor(this, "fg")
                             TapHandler { onTapped: { root.pin(); Notes.clear(); } }
                         }
                     }
@@ -319,7 +329,7 @@ PanelWindow {
                             width: notes.width
                             height: body.height + 32
                             radius: 26
-                            color: Theme.s2
+                            color: Theme.materialColor(this, "s2")
                             border { width: n.urgency === NotificationUrgency.Critical ? 1 : 0; color: Theme.red }
 
                             Rectangle {
@@ -328,7 +338,7 @@ PanelWindow {
                                 width: 42
                                 height: 42
                                 radius: 21
-                                color: Theme.s3
+                                color: Theme.materialColor(this, "s3")
                                 Icon { anchors.centerIn: parent; text: "\u{F009A}"; visible: !nicon.visible }
                                 Image {
                                     id: nicon
@@ -348,7 +358,7 @@ PanelWindow {
                                 y: 16
                                 width: parent.width - x - 18
                                 Lb { width: parent.width; elide: Text.ElideRight; text: `${n.appName || "app"} · ${Notes.ago(n, clock.date.getTime())}`; px: 11 }
-                                Text { width: parent.width; elide: Text.ElideRight; text: n.summary; font { family: Theme.ui; pixelSize: 15; weight: Font.DemiBold } color: Theme.fg }
+                                Text { width: parent.width; elide: Text.ElideRight; text: n.summary; font { family: Theme.ui; pixelSize: 15; weight: Font.DemiBold } color: Theme.materialColor(this, "fg") }
                                 Text {
                                     width: parent.width
                                     visible: !!n.body
@@ -359,7 +369,7 @@ PanelWindow {
                                     textFormat: Text.PlainText
                                     text: n.body
                                     font { family: Theme.ui; pixelSize: 14 }
-                                    color: Theme.grey
+                                    color: Theme.materialColor(this, "grey")
                                 }
                             }
                             // click -- default action (if any) and dismiss. invoke() closes the notification itself, and with it
@@ -393,7 +403,7 @@ PanelWindow {
         width: 44
         height: 44
         radius: 22
-        color: Theme.s2
+        color: Theme.materialColor(this, "s2")
         Icon { anchors.centerIn: parent; text: parent.icon }
         TapHandler { onTapped: { root.pin(); parent.clicked(); } }
     }
@@ -410,7 +420,7 @@ PanelWindow {
         width: (col.width - 12) / 2
         height: 76
         radius: 38
-        color: on ? Theme.fg : Theme.s2
+        color: on ? Theme.glass ? Theme.accents[0] : Theme.materialColor(this, "fg") : Theme.materialColor(this, "s2")
         Behavior on color { ColorAnimation { duration: Theme.t } }
         Rectangle {
             id: pi
@@ -419,18 +429,18 @@ PanelWindow {
             width: 52
             height: 52
             radius: 26
-            color: pill.on ? Theme.ink : Theme.s3
+            color: pill.on ? Theme.glass ? "#142333" : Theme.materialColor(this, "ink") : Theme.materialColor(this, "s3")
             Icon { anchors.centerIn: parent; text: pill.icon; font.pixelSize: 22 }
         }
         Column {
             anchors { left: pi.right; leftMargin: 12; right: chev.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            Text { text: pill.name; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: pill.on ? Theme.ink : Theme.fg }
+            Text { text: pill.name; font { family: Theme.ui; pixelSize: 16; weight: Font.DemiBold } color: pill.on ? Theme.glass ? "#142333" : Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg") }
             Text {
                 width: parent.width
                 elide: Text.ElideRight
                 text: pill.sub
                 font { family: Theme.mono; pixelSize: 11; letterSpacing: 0.9; capitalization: Font.AllUppercase }
-                color: pill.on ? Theme.ink : Theme.fg
+                color: pill.on ? Theme.glass ? "#142333" : Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")
                 opacity: 0.6
             }
         }
@@ -439,7 +449,7 @@ PanelWindow {
             anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
             text: "\u{F0140}"
             font.pixelSize: 18
-            color: pill.on ? Theme.ink : Theme.fg
+            color: pill.on ? Theme.glass ? "#142333" : Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")
             opacity: pill.picked ? 1 : 0.4
             rotation: pill.picked ? 180 : 0
             Behavior on rotation { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
@@ -463,13 +473,13 @@ PanelWindow {
             width: 68
             height: 68
             radius: 34
-            color: tile.on ? Theme.fg : Theme.s2
+            color: tile.on ? Theme.glass ? Theme.accents[0] : Theme.materialColor(this, "fg") : Theme.materialColor(this, "s2")
             Behavior on color { ColorAnimation { duration: Theme.t } }
-            Icon { anchors.centerIn: parent; text: tile.icon; font.pixelSize: 24; color: tile.on ? Theme.ink : Theme.fg }
+            Icon { anchors.centerIn: parent; text: tile.icon; font.pixelSize: 24; color: tile.on ? Theme.glass ? "#142333" : Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg") }
             TapHandler { onTapped: { root.pin(); tile.clicked(); } }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { root.pin(); tile.menu(); } }
         }
-        Lb { anchors.horizontalCenter: parent.horizontalCenter; text: tile.name; px: 10; color: tile.picked ? Theme.fg : Theme.grey }
+        Lb { anchors.horizontalCenter: parent.horizontalCenter; text: tile.name; px: 10; color: tile.picked ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey") }
     }
     // slider: filled part -- white pill with an icon, empty -- a row of dots
     component Slider: Rectangle {
@@ -481,7 +491,7 @@ PanelWindow {
         width: col.width
         height: 54
         radius: 27
-        color: Theme.s2
+        color: Theme.materialColor(this, "s2")
         // empty part -- dots with step 11. Not an svg tile: it rasterizes at 11px and blurs with canvas scaling
         Row {
             x: 10
@@ -489,22 +499,22 @@ PanelWindow {
             spacing: 11 - 2.8
             Repeater {
                 model: Math.max(0, Math.floor((sl.width - 20) / 11) + 1)
-                Rectangle { width: 2.8; height: 2.8; radius: 1.4; color: Theme.mute }
+                Rectangle { width: 2.8; height: 2.8; radius: 1.4; color: Theme.materialColor(this, "mute") }
             }
         }
         Rectangle {
             width: Math.max(height, sl.width * sl.shown)
             height: parent.height
             radius: 27
-            color: Theme.fg
-            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: sl.icon; font.pixelSize: 21; color: Theme.ink }
+            color: Theme.materialColor(this, "fg")
+            Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: sl.icon; font.pixelSize: 21; color: Theme.materialColor(this, "ink") }
         }
         Rectangle {
             anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
             width: val.width + 16
             height: val.height + 8
             radius: 10
-            color: Theme.s2
+            color: Theme.materialColor(this, "s2")
             Lb { id: val; anchors.centerIn: parent; text: Math.round(sl.shown * 100) }
         }
         MouseArea {

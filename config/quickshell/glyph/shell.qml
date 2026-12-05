@@ -19,7 +19,7 @@ import "vpn"
 import "wall"
 
 // glyph: rice in the spirit of nothing os. Home on the wallpaper, bar, launcher, quick settings,
-// Glyph strips at the edges instead of OSD, notification island, power menu, settings, deck (bottom dashboard), clipboard, charms (emoji and symbols), screenshots, vpn, wallpapers. Lock -- a separate process (lock.qml).
+// Glyph strips at the edges instead of OSD, notification island, power menu, settings, deck (top dashboard), clipboard, charms (emoji and symbols), screenshots, vpn, wallpapers. Lock -- a separate process (lock.qml).
 // Switches from demonshot via `rice switch` / the Rice app -- hypr keybinds are shared (shell:*), each shell takes its own
 ShellRoot {
     id: shell
@@ -78,7 +78,7 @@ ShellRoot {
     }
     Connections {
         target: Theme
-        function onLightChanged() { Theme.apply(); }
+        function onColorsChanged() { Qt.callLater(Theme.apply); }
     }
     Connections {
         target: Theme.state
@@ -99,8 +99,8 @@ ShellRoot {
         description: "launcher (tap Super)"
         onPressed: launcher.toggle()
     }
-    // Super+Space (altar in demonshot) -- deck, bottom dashboard: the launcher is already on tapping Super
-    Shortcut { name: "altar"; description: "deck: bottom dashboard"; onPressed: deck.toggle() }
+    // Super+Space (altar in demonshot) -- deck, top dashboard: the launcher is already on tapping Super
+    Shortcut { name: "altar"; description: "deck: top dashboard"; onPressed: deck.toggle() }
     Shortcut { name: "quick"; description: "quick settings"; onPressed: quick.toggle() }
     Shortcut { name: "ward"; description: "quick settings"; onPressed: quick.toggle() } // Super+N in demonshot -- same toggles
     Shortcut { name: "settings"; description: "settings"; onPressed: prefs.toggle() }

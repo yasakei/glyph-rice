@@ -8,9 +8,9 @@ Item {
     id: root
 
     property string path
-    property int look: Theme.state.wallLook
+    property int look: Theme.glass ? 2 : Theme.state.wallLook
     property real pitch: Theme.state.wallPitch
-    property real bright: Theme.state.wallBright / 100
+    property real bright: Theme.glass ? 1 : Theme.state.wallBright / 100
     property point origin: Qt.point(width / 2, height / 2)
     property bool animate: true // false -- change immediately, without a wave
     readonly property bool opaque: fx.hasA > 0 && !run.running

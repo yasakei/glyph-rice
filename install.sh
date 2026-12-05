@@ -10,7 +10,7 @@ BACKUP="$HOME/.dots-backup-$(date +%F_%H-%M-%S)"
 
 PACMAN=(
     # base
-    base-devel git curl jq python
+    base-devel git curl jq python python-pillow
     # session
     hyprland hypridle hyprsunset hyprpicker xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     sddm quickshell polkit-gnome gnome-keyring geoclue upower xdg-user-dirs

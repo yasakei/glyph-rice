@@ -102,18 +102,24 @@ PanelWindow {
 
     property bool shown: false
     property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.shown; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
 
+    property bool pendingOpen: false
+    MenuBackdrop {
+        id: backdrop
+        onReady: { if (root.pendingOpen) { root.pendingOpen = false; root.shown = true; input.forceActiveFocus(); } }
+    }
     function open() {
         input.text = "";
         mode = 0;
         sel = 0;
         flick.contentY = 0;
-        shown = true;
-        input.forceActiveFocus();
+        pendingOpen = true;
+        const sc = screen ?? Quickshell.screens[0];
+        backdrop.sample((sc?.x ?? 0) + ((sc?.width ?? 1920) - 860 * Theme.s) / 2, (sc?.y ?? 0) + 140 * Theme.s, 860 * Theme.s, panel.height * Theme.s);
     }
-    function close() { shown = false; }
-    function toggle() { shown ? close() : open(); }
+    function close() { pendingOpen = false; backdrop.cancel(); shown = false; Theme.menuClosed(); }
+    function toggle() { shown || pendingOpen ? close() : open(); }
     function move(dr, dc) {
         if (!flat.length) return;
         if (dc) return sel = (sel + dc + flat.length) % flat.length;
@@ -156,12 +162,12 @@ PanelWindow {
 
     onVisibleChanged: if (visible) input.forceActiveFocus()
 
-    visible: t > 0
+    visible: root.shown
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "glyph-launcher"
 
     Rectangle {
@@ -173,17 +179,20 @@ PanelWindow {
 
     Stage {
         id: stage
+        property bool materialLight: backdrop.light
+        property real materialOpacity: backdrop.strength
 
-        Rectangle {
+        GlassSurface {
             id: panel
+            transform: MenuMotion { opened: root.shown; origin.x: panel.width / 2; origin.y: 0 }
             x: (stage.width - width) / 2
-            y: 140 + 24 * (1 - root.t)
+            y: stage.height + (140 - stage.height) * root.t
             width: 860
             height: Math.min(stage.height - 280, 30 + 66 + 20 + body.height + 34)
-            opacity: root.t
+            opacity: 1
             radius: 44
-            color: Theme.s1
-            border { width: 1; color: Theme.s2 }
+            color: Theme.materialColor(this, "menuSurface")
+            border { width: 1; color: Theme.materialColor(this, "s2") }
             MouseArea { anchors.fill: parent }
 
             // search: pill, red caret, mode chips
@@ -194,15 +203,15 @@ PanelWindow {
                 width: parent.width - 68
                 height: 66
                 radius: 33
-                color: Theme.s2
+                color: Theme.materialColor(this, "s2")
 
-                Icon { id: lens; x: 24; anchors.verticalCenter: parent.verticalCenter; text: "\u{F0349}"; color: Theme.grey; font.pixelSize: 22 }
+                Icon { id: lens; x: 24; anchors.verticalCenter: parent.verticalCenter; text: "\u{F0349}"; color: Theme.materialColor(this, "grey"); font.pixelSize: 22 }
                 TextInput {
                     id: input
                     anchors { left: lens.right; leftMargin: 16; right: chips.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     font { family: Theme.ui; pixelSize: 22 }
-                    color: Theme.fg
-                    selectionColor: Theme.s3
+                    color: Theme.materialColor(this, "fg")
+                    selectionColor: Theme.materialColor(this, "s3")
                     clip: true
                     cursorDelegate: Rectangle {
                         width: 2
@@ -214,7 +223,7 @@ PanelWindow {
                         x: 6
                         text: ["Search apps, files, commands", "Run a command", "Find a window", "2 + 2, 20 usd to eur…"][root.mode]
                         font: input.font
-                        color: Theme.mute
+                        color: Theme.materialColor(this, "mute")
                     }
                     Keys.onPressed: e => {
                         if (e.key === Qt.Key_Escape) root.close();
@@ -241,8 +250,8 @@ PanelWindow {
                             width: chip.width + 32
                             height: chip.height + 20
                             radius: height / 2
-                            color: root.mode === index ? Theme.fg : "transparent"
-                            Lb { id: chip; anchors.centerIn: parent; text: parent.modelData; px: 11; color: root.mode === parent.index ? Theme.ink : Theme.grey }
+                            color: root.mode === index ? Theme.materialColor(this, "fg") : "transparent"
+                            Lb { id: chip; anchors.centerIn: parent; text: parent.modelData; px: 11; color: root.mode === parent.index ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "grey") }
                             TapHandler { onTapped: { root.mode = parent.index; input.forceActiveFocus(); } }
                         }
                     }
@@ -321,7 +330,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData
                         font { family: Theme.mono; pixelSize: 10 }
-                        color: root.range.includes(modelData) ? Theme.fg : Theme.mute
+                        color: root.range.includes(modelData) ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "mute")
                         TapHandler { onTapped: root.jump(parent.modelData) }
                     }
                 }
@@ -362,13 +371,13 @@ PanelWindow {
             width: 88
             height: 88
             radius: 44
-            color: cell.on ? Theme.fg : Theme.s2
+            color: cell.on ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "s2")
             Icon {
                 anchors.centerIn: parent
                 visible: !!cell.modelData.glyph
                 text: cell.modelData.glyph ?? ""
                 font.pixelSize: 36
-                color: cell.on ? Theme.ink : Theme.fg
+                color: cell.on ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")
             }
             Image {
                 anchors.centerIn: parent
@@ -394,10 +403,10 @@ PanelWindow {
             readonly property var hl: cell.modelData.hl ?? []
             text: [...cell.modelData.name].map((c, i) => {
                 const e = c === "<" ? "&lt;" : c === "&" ? "&amp;" : c;
-                return hl.includes(i) ? `<font color="${Theme.fg}">${e}</font>` : e;
+                return hl.includes(i) ? `<font color="${Theme.materialColor(this, "fg")}">${e}</font>` : e;
             }).join("")
             font { family: Theme.ui; pixelSize: 14 }
-            color: cell.on ? Theme.fg : Theme.grey
+            color: cell.on ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey")
         }
     }
 }

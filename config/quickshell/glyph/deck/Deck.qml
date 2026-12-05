@@ -1,19 +1,26 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
 
-// deck: dashboard at the bottom center, like caelestia, only from under the bottom edge. Cursor at the edge (2 px strip) for 150 ms --
+// deck: dashboard at the top center, sliding down from above the top edge. Cursor at the edge (2 px strip) for 150 ms --
 // the panel slides out, left it -- hides after 300 ms. Sections -- Theme.state.deck in order (ids from Theme.decks), in columns.
 // No scrim or keyboard: peek and leave. A window on each screen, no more than one open
 Scope {
     id: root
 
     property var on: null // the screen where it is open
-    function toggle() { on = on ? null : Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]; }
+    property var pending: null
+    signal opening(var targetScreen)
+    function close() { on = null; pending = null; Theme.menuClosed(); }
+    function toggle() {
+        if (on || pending) { close(); return; }
+        opening(Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]);
+    }
 
     readonly property var ids: Theme.state.deck.filter(id => Theme.decks.includes(id))
     readonly property int h: 232 // section height in layout pixels
@@ -44,11 +51,43 @@ Scope {
             required property var modelData
             readonly property bool open: root.on === modelData
             property real t: open ? 1 : 0
-            Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+            Behavior on t { enabled: win.open; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
+
+            property bool hoverRequest: false
+            function showMenu(fromHover) {
+                hoverRequest = fromHover;
+                root.pending = modelData;
+                backdrop.sample(modelData.x + (modelData.width - win.width) / 2, modelData.y + 2, win.width, Math.max(1, win.height - 2));
+            }
+            MenuBackdrop {
+                id: backdrop
+                onReady: {
+                    if (root.pending !== win.modelData) return;
+                    if (win.hoverRequest) checkSuper.running = true;
+                    else win.reveal();
+                }
+            }
+            function reveal() {
+                root.pending = null;
+                root.on = modelData;
+            }
+            // The hover strip has no keyboard focus. Ask the compositor before opening it.
+            Process {
+                id: checkSuper
+                command: ["hyprctl", "repl", 'return hl.is_key_down("Super_L") or hl.is_key_down("Super_R")']
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        if (root.pending !== win.modelData || !win.hoverRequest) return;
+                        if (text.trim() === "false" && deckHover.hovered && Theme.state.deckHover && Theme.canHover()) win.reveal();
+                        else root.pending = null;
+                    }
+                }
+            }
+            Connections { target: root; function onOpening(targetScreen) { if (targetScreen === win.modelData) win.showMenu(false); } }
 
             screen: modelData
             visible: Theme.state.deckHover && root.ids.length > 0 || t > 0
-            anchors.bottom: true
+            anchors.top: true
             implicitWidth: Math.ceil(panel.width * Theme.s)
             implicitHeight: Math.ceil((panel.height + 14) * Theme.s)
             exclusionMode: ExclusionMode.Ignore
@@ -56,36 +95,42 @@ Scope {
             // ponytail: Top, not Overlay -- under a fullscreen window the edge does not catch; the Glyph progress strip is drawn on top
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "glyph-deck"
-            // closed -- the mouse is caught only by the strip at the edge (screen corners are free), open -- the whole window including the gap under the panel
-            mask: Region { y: win.open ? 0 : win.height - 2; width: win.width; height: win.open ? win.height : 2 }
+            // closed -- the mouse is caught only by the strip at the edge (screen corners are free), open -- the whole window including the gap above the panel
+            mask: Region { y: 0; width: win.width; height: win.open ? win.height : 2 }
 
-            Timer { id: dwell; interval: 150; onTriggered: root.on = win.modelData }
-            Timer { id: leave; interval: 300; onTriggered: if (win.open) root.on = null }
+            Timer { id: dwell; interval: 150; onTriggered: if (deckHover.hovered && !win.open && !root.pending && Theme.state.deckHover && Theme.canHover()) win.showMenu(true) }
+            Timer { id: leave; interval: 300; onTriggered: if (win.open) root.close() }
 
             Stage {
+                property bool materialLight: backdrop.light
+                property real materialOpacity: backdrop.strength
                 // strip and panel -- one window: the cursor does not jump between surfaces, hovered does not blink
                 HoverHandler {
+                    id: deckHover
                     onHoveredChanged: {
                         if (hovered) {
                             leave.stop();
-                            if (!win.open && Theme.state.deckHover) dwell.restart();
+                            if (!win.open && Theme.state.deckHover && Theme.canHover()) dwell.restart();
                         } else {
                             dwell.stop();
+                            if (win.hoverRequest && root.pending === win.modelData) { root.pending = null; backdrop.cancel(); }
                             if (win.open) leave.restart();
                         }
                     }
                 }
 
-                Rectangle {
+                GlassSurface {
                     id: panel
+                    clip: true
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: (1 - win.t) * (height + 14) // slides out from under the edge
+                    y: 14 - (1 - win.t) * (height + 14) // slides down from above the top edge
                     width: row.width + 52
                     height: root.h + 52
-                    opacity: win.t // not visible: a hidden Row has width 0, and the window is measured by it
+                    transform: MenuMotion { opened: win.open; origin.x: panel.width / 2; origin.y: 0 }
+                    opacity: win.open ? 1 : 0 // not visible: a hidden Row has width 0, and the window is measured by it
                     radius: 40
-                    color: Theme.s1
-                    border { width: 1; color: Theme.s2 }
+                    color: Theme.materialColor(this, "menuSurface")
+                    border { width: 1; color: Theme.materialColor(this, "s2") }
 
                     Row {
                         id: row
@@ -105,7 +150,7 @@ Scope {
                                     width: 4
                                     height: root.h
                                     fillMode: Image.TileVertically
-                                    source: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="4" height="10"><circle cx="2" cy="5" r="1.5" fill="#${Theme.hex(Theme.s3)}"/></svg>`)
+                                    source: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="4" height="10"><circle cx="2" cy="5" r="1.5" fill="#${Theme.hex(Theme.materialColor(this, "s3"))}"/></svg>`)
                                 }
                                 Loader { sourceComponent: ({ clock: clockC, weather: weatherC, perf: perfC, net: netC, media: mediaC })[cell.modelData] }
                             }
@@ -174,7 +219,7 @@ Scope {
                                     layer.enabled: true
                                     layer.effect: Dm { step: 2 }
                                 }
-                                Lb { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 6; text: Math.round(modelData.max) + "°"; px: 11; color: Theme.fg }
+                                Lb { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 6; text: Math.round(modelData.max) + "°"; px: 11; color: Theme.materialColor(this, "fg") }
                                 Lb { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(modelData.min) + "°"; px: 11 }
                             }
                         }
@@ -188,10 +233,11 @@ Scope {
                 Column {
                     width: 300
                     Row {
+                        id: gauges
                         spacing: 18
-                        Gauge { on: win.open; f: SysStats.cpu; label: `cpu · ${Math.round(SysStats.cpuTemp)}°` }
-                        Gauge { on: win.open; f: SysStats.mem; label: `mem · ${SysStats.memUsed.toFixed(1)}g` }
-                        Gauge { on: win.open; f: SysStats.gpu; label: `gpu · ${Math.round(SysStats.gpuTemp)}°` }
+                        Gauge { tint: Theme.accents[0]; on: win.open; f: SysStats.cpu; label: `cpu · ${Math.round(SysStats.cpuTemp)}°` }
+                        Gauge { tint: Theme.accents[1]; on: win.open; f: SysStats.mem; label: `mem · ${SysStats.memUsed.toFixed(1)}g` }
+                        Gauge { tint: Theme.accents[2]; on: win.open; f: SysStats.gpu; label: `gpu · ${Math.round(SysStats.gpuTemp)}°` }
                     }
                     Item { width: 1; height: 18 }
                     Row {
@@ -205,7 +251,7 @@ Scope {
                                 Row {
                                     required property var modelData
                                     spacing: 6
-                                    Lb { width: 78; elide: Text.ElideRight; text: modelData[0]; px: 10; color: Theme.fg }
+                                    Lb { width: 78; elide: Text.ElideRight; text: modelData[0]; px: 10; color: Theme.materialColor(this, "fg") }
                                     Lb { width: 34; horizontalAlignment: Text.AlignRight; text: Math.round(modelData[1]) + "%"; px: 10 }
                                     Seg { anchors.verticalCenter: parent.verticalCenter; width: 36; height: 5; n: 6; spacing: 3; f: modelData[1] / 100 }
                                 }
@@ -214,25 +260,23 @@ Scope {
                         Column {
                             width: 126
                             spacing: 6
-                            Lb { text: `cores · ${SysStats.cpuFreq.toFixed(1)} ghz`; px: 10 }
-                            // column per core: top dot white, below it grey -- like the cpu graph in Home
-                            Grid {
+                            Lb { id: coreLabel; text: `cores · ${SysStats.cpuFreq.toFixed(1)} ghz`; px: 10 }
+                            // Glyph dot rows per core, lighting from left to right.
+                            Column {
                                 id: cores
                                 readonly property int n: Math.max(1, SysStats.cores.length)
-                                readonly property real d: (width - (n - 1) * spacing) / n
+                                readonly property real availableHeight: Math.max(1, root.h - gauges.height - 18 - coreLabel.height - 6)
                                 width: parent.width
-                                columns: n
                                 spacing: 3
                                 Repeater {
-                                    model: cores.n * 8
-                                    Rectangle {
+                                    model: cores.n
+                                    Seg {
                                         required property int index
-                                        readonly property int up: 8 - Math.floor(index / cores.n) // 8 at the top ... 1 at the bottom
-                                        readonly property int lvl: Math.round(1 + 7 * (SysStats.cores[index % cores.n] ?? 0))
-                                        width: cores.d
-                                        height: cores.d
-                                        radius: cores.d / 2
-                                        color: up === lvl ? Theme.fg : up < lvl ? Theme.grey : Theme.s2
+                                        width: cores.width
+                                        n: 16
+                                        spacing: 3
+                                        height: Math.max(1, Math.min((width - (n - 1) * spacing) / n, (cores.availableHeight - (cores.n - 1) * cores.spacing) / cores.n))
+                                        f: SysStats.cores[index] ?? 0
                                     }
                                 }
                             }
@@ -271,7 +315,7 @@ Scope {
                                 width: hist.d
                                 height: hist.d
                                 radius: hist.d / 2
-                                color: lit ? (tx ? Theme.grey : Theme.fg) : Theme.s2
+                                color: lit ? (tx ? Theme.materialColor(this, "grey") : Theme.materialColor(this, "fg")) : Theme.materialColor(this, "s2")
                             }
                         }
                     }
@@ -305,9 +349,9 @@ Scope {
                                 elide: Text.ElideRight
                                 text: Media.player?.trackTitle || "Nothing on"
                                 font { family: Theme.ui; pixelSize: 17; weight: Font.DemiBold }
-                                color: Theme.fg
+                                color: Theme.materialColor(this, "fg")
                             }
-                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 13 } color: Theme.grey }
+                            Text { width: parent.width; elide: Text.ElideRight; text: Media.player?.trackArtist ?? ""; font { family: Theme.ui; pixelSize: 13 } color: Theme.materialColor(this, "grey") }
                         }
                     }
                     Item { width: 1; height: 16 }
@@ -333,12 +377,13 @@ Scope {
         property real f
         property bool on
         property string label
+        property color tint: Theme.materialColor(this, "fg")
         spacing: 8
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 88
             height: 88
-            Ring { anchors.fill: parent; n: 32; dot: 4; f: g.on ? g.f : 0 }
+            Ring { anchors.fill: parent; n: 32; dot: 4; on: g.tint; f: g.on ? g.f : 0 }
             Num { anchors.centerIn: parent; text: Math.round(g.f * 100); font.pixelSize: 30 }
         }
         Lb { anchors.horizontalCenter: parent.horizontalCenter; text: g.label; px: 10 }

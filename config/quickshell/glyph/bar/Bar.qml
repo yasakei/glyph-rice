@@ -38,15 +38,15 @@ PanelWindow {
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Stage {
-        Rectangle {
+        GlassSurface {
             id: pill
             x: 14
             y: 14
             width: 64
             height: parent.height - 28
             radius: 32
-            color: Theme.s1
-            border { width: 1; color: Theme.s2 }
+            color: Theme.materialColor(this, "menuSurface")
+            border { width: 1; color: Theme.materialColor(this, "s2") }
 
             WheelHandler { onWheel: e => root.go(e.angleDelta.y > 0 ? "-1" : "+1") }
 
@@ -63,7 +63,7 @@ PanelWindow {
                     width: 9
                     height: 9
                     radius: 4.5
-                    color: Sys.live ? Theme.red : Theme.fg
+                    color: Sys.live ? Theme.red : Theme.materialColor(this, "fg")
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.markClicked() }
             }
@@ -86,7 +86,7 @@ PanelWindow {
                         width: 8
                         height: on ? 28 : 8
                         radius: 4
-                        color: on ? Theme.fg : occ ? Theme.grey : Theme.s3
+                        color: on ? Theme.materialColor(this, "fg") : occ ? Theme.materialColor(this, "grey") : Theme.materialColor(this, "s3")
                         Behavior on height { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         Behavior on color { ColorAnimation { duration: Theme.t } }
                         MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: root.go(parent.n) }
@@ -168,14 +168,14 @@ PanelWindow {
         id: wifiC
         Icon {
             text: Networking.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}"
-            color: root.wifi?.connected ? Theme.fg : Theme.grey
+            color: root.wifi?.connected ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey")
         }
     }
     Component {
         id: btC
         Icon {
             text: Bluetooth.defaultAdapter?.enabled ? "\u{F00AF}" : "\u{F00B2}"
-            color: Bluetooth.devices.values.some(d => d.connected) ? Theme.fg : Theme.grey
+            color: Bluetooth.devices.values.some(d => d.connected) ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey")
         }
     }
     Component {
@@ -189,7 +189,7 @@ PanelWindow {
         id: notesC
         Icon {
             text: Theme.state.dnd ? "\u{F009B}" : "\u{F009A}"
-            color: Notes.list.length ? Theme.fg : Theme.grey
+            color: Notes.list.length ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey")
         }
     }
     // in a vertical bar the battery stands upright, charge grows from the bottom. Charging -- a bolt on top, the fill breathes while charging
@@ -213,14 +213,14 @@ PanelWindow {
                 height: 26
                 radius: 7
                 color: "transparent"
-                border { width: 1.5; color: Theme.grey }
+                border { width: 1.5; color: Theme.materialColor(this, "grey") }
                 Rectangle {
                     x: 3
                     width: parent.width - 6
                     height: (parent.height - 6) * root.bat.percentage
                     anchors { bottom: parent.bottom; bottomMargin: 3 }
                     radius: 4
-                    color: root.batLow ? Theme.red : Theme.fg
+                    color: root.batLow ? Theme.red : Theme.materialColor(this, "fg")
                     opacity: batc.pulse
                 }
             }
@@ -246,7 +246,7 @@ PanelWindow {
                         width: 3
                         height: 5 + index * 3
                         radius: 1.5
-                        color: index <= Rules.mode ? Theme.fg : Theme.s3
+                        color: index <= Rules.mode ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "s3")
                     }
                 }
             }
@@ -258,7 +258,7 @@ PanelWindow {
         id: powerC
         Icon {
             text: "\u{F0425}"
-            color: pwr.hovered ? Theme.fg : Theme.grey
+            color: pwr.hovered ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey")
             HoverHandler { id: pwr; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.powerClicked() }
         }
@@ -269,46 +269,68 @@ PanelWindow {
     // Left both the bar and the card -- fades ----
     property bool batHot: false
     property bool tickHot: false
-    readonly property bool powHot: batHot || tickHot || popHov.hovered
+    readonly property bool powHot: batHot || tickHot || (powOpen && popHov.hovered)
     readonly property bool batLow: UPower.onBattery && root.bat.percentage < 0.15
     // the card aligns its bottom to what was hovered (battery or ticks); while visible -- it does not jump
     property real popY: 0
     function peek(it) { if (!pop.visible) popY = it.mapToItem(pill, 0, it.height).y; }
     property bool powOpen: false
+    property bool powPending: false
+    function openPower() {
+        powPending = true;
+        const point = pill.mapToGlobal(pill.width + 14, root.popY);
+        powerBackdrop.sample(point.x, Math.max(root.screen.y, point.y - card.height * Theme.s), 440 * Theme.s, card.height * Theme.s);
+    }
+    MenuBackdrop {
+        id: powerBackdrop
+        onReady: {
+            if (root.powPending && root.powHot && Theme.canHover()) root.powOpen = true;
+            root.powPending = false;
+        }
+    }
     property int powPeek: -1
-    onPowHotChanged: powHot ? powOpenT.restart() : powCloseT.restart()
-    Timer { id: powOpenT; interval: 180; onTriggered: if (root.powHot) root.powOpen = true }
-    Timer { id: powCloseT; interval: 300; onTriggered: if (!root.powHot) root.powOpen = false }
+    onPowHotChanged: {
+        if (powHot) { powCloseT.stop(); if (!powOpen && Theme.canHover()) powOpenT.restart(); }
+        else { powOpenT.stop(); powPending = false; powerBackdrop.cancel(); powCloseT.restart(); }
+    }
+    Timer { id: powOpenT; interval: 180; onTriggered: if (root.powHot && Theme.canHover()) root.openPower() }
+    Timer { id: powCloseT; interval: 300; onTriggered: if (!root.powHot && root.powOpen) { root.powOpen = false; Theme.menuClosed(); } }
     function hm(sec) { const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} m` : `${m} m`; }
     readonly property string batState: root.bat.state === UPowerDeviceState.Charging
         ? "charging" + (root.bat.timeToFull ? ` · full in ${hm(root.bat.timeToFull)}` : "")
         : !UPower.onBattery ? "on ac · full"
         : "on battery" + (root.bat.timeToEmpty ? ` · ${hm(root.bat.timeToEmpty)} left` : "")
 
-    PopupWindow {
+    PanelWindow {
         id: pop
         property real t: root.powOpen ? 1 : 0
-        Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
-        visible: t > 0
-        // 14 from the right edge of the bar pill; bottom -- at popY, grows upward
-        anchor.item: pill
-        anchor.rect: Qt.rect(pill.width + 14, root.popY, 1, 1)
-        anchor.edges: Edges.Top | Edges.Left
-        anchor.gravity: Edges.Top | Edges.Right
+        Behavior on t { enabled: root.powOpen; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
+        visible: root.powOpen
+        // An independent layer surface gets its own blur and disappears on unmap.
+        screen: root.screen
+        anchors { left: true; top: true }
+        margins.left: Math.round(92 * Theme.s)
+        margins.top: Math.max(0, Math.round((14 + root.popY) * Theme.s) - implicitHeight)
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.namespace: "glyph-bar-pop"
         implicitWidth: Math.ceil(440 * Theme.s)
         implicitHeight: Math.ceil(card.height * Theme.s)
         color: "transparent"
 
         Stage {
-            Rectangle {
+            property bool materialLight: powerBackdrop.light
+            property real materialOpacity: powerBackdrop.strength
+            GlassSurface {
                 id: card
                 width: 440
                 height: body.height + 52
                 radius: 36
-                color: Theme.s1
-                border { width: 1; color: Theme.s2 }
-                opacity: pop.t
-                transform: Translate { x: -16 * (1 - pop.t) }
+                color: Theme.materialColor(this, "menuSurface")
+                border { width: 1; color: Theme.materialColor(this, "s2") }
+                opacity: 1
+                transform: MenuMotion { opened: root.powOpen; origin.x: 0; origin.y: card.height }
                 HoverHandler { id: popHov }
 
                 Column {
@@ -324,11 +346,11 @@ PanelWindow {
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 6
-                            Lb { text: "% battery"; color: Theme.fg }
+                            Lb { text: "% battery"; color: Theme.materialColor(this, "fg") }
                             Lb { text: root.batState }
                         }
                     }
-                    Seg { width: parent.width; height: 6; n: 24; f: root.bat.percentage; on: root.batLow ? Theme.red : Theme.fg }
+                    Seg { width: parent.width; height: 6; n: 24; f: root.bat.percentage; on: root.batLow ? Theme.red : Theme.materialColor(this, "fg") }
 
                     Lb { topPadding: 6; text: "power mode" }
                     Row {
@@ -344,7 +366,7 @@ PanelWindow {
                                     width: 80
                                     height: 80
                                     radius: 40
-                                    color: mo.on ? Theme.fg : moHov.hovered ? Theme.s3 : Theme.s2
+                                    color: mo.on ? Theme.materialColor(this, "fg") : moHov.hovered ? Theme.materialColor(this, "s3") : Theme.materialColor(this, "s2")
                                     Behavior on color { ColorAnimation { duration: Theme.t } }
                                     // ticks: how many are lit -- that much power
                                     Row {
@@ -358,7 +380,7 @@ PanelWindow {
                                                 width: 5
                                                 height: 8 + index * 6
                                                 radius: 2.5
-                                                color: index <= mo.index ? (mo.on ? Theme.ink : Theme.fg) : (mo.on ? Theme.mute : Theme.s3)
+                                                color: index <= mo.index ? (mo.on ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")) : (mo.on ? Theme.materialColor(this, "mute") : Theme.materialColor(this, "s3"))
                                             }
                                         }
                                     }
@@ -369,7 +391,7 @@ PanelWindow {
                                     }
                                     TapHandler { onTapped: Rules.setMode(mo.index) }
                                 }
-                                Lb { anchors.horizontalCenter: parent.horizontalCenter; text: mo.index === 3 ? "max" : Rules.modes[mo.index].name; color: mo.on ? Theme.fg : Theme.grey }
+                                Lb { anchors.horizontalCenter: parent.horizontalCenter; text: mo.index === 3 ? "max" : Rules.modes[mo.index].name; color: mo.on ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "grey") }
                             }
                         }
                     }

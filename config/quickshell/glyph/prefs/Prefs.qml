@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
@@ -38,12 +39,12 @@ PanelWindow {
     // ---- opening: its own animation (glyph layers in hypr have no_anim). The section is remembered between openings ----
     property bool shown: false
     property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.shown; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
     function open() {
         shown = true;
         stage.forceActiveFocus();
     }
-    function close() { shown = false; }
+    function close() { shown = false; Theme.menuClosed(); }
     function toggle() { shown ? close() : open(); }
     function go(i) {
         sel = (i + sections.length) % sections.length;
@@ -129,23 +130,24 @@ PanelWindow {
         stdout: StdioCollector { onStreamFinished: root.shells = text.trim().split("\n").length }
     }
 
-    visible: t > 0
+    visible: root.shown
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "glyph-prefs"
 
-    Rectangle {
+    GlassSurface {
         anchors.fill: parent
-        color: Theme.bg // solid: bright window pieces showed through at 5%
-        opacity: root.t
+        color: Theme.glass ? Theme.menuSurface : Theme.bg // solid: bright window pieces showed through at 5%
+        opacity: 1
         MouseArea { anchors.fill: parent; onClicked: stage.forceActiveFocus() } // outside -- only drop focus; esc closes
     }
 
     Stage {
         id: stage
+        transform: MenuMotion { opened: root.shown; origin.x: stage.width / 2; origin.y: stage.height / 2 }
         opacity: root.t
         focus: true
         Keys.onPressed: e => {
@@ -294,12 +296,12 @@ PanelWindow {
             }
         }
 
-        // ---- DECK: screen, bottom center -- deck, right -- quick settings; both slide out on hovering their edge.
+        // ---- DECK: screen, top center -- deck, right -- quick settings; both slide out on hovering their edge.
         // deck sections in order, as in the panel; tray -- which ones exist ----
         Page {
             id: deck
             k: 1
-            caption: `deck · ${Theme.state.deck.length} of ${Theme.decks.length} sections · bottom edge`
+            caption: `deck · ${Theme.state.deck.length} of ${Theme.decks.length} sections · top edge`
             property int cur: 0
             // dragging section from (-1 -- none): dx -- cursor shift in layout px, at -- where it is in the strip, to -- where it will land
             property int from: -1
@@ -311,9 +313,9 @@ PanelWindow {
                 spacing: 40
 
                 Mini {
-                    // edges that catch the cursor: bottom -- deck, right -- quick settings
+                    // edges that catch the cursor: top -- deck, right -- quick settings
                     Seg {
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 8 }
                         width: 320
                         height: 4
                         n: 24
@@ -330,11 +332,11 @@ PanelWindow {
 
                     Rectangle {
                         id: strip
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 30 }
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 30 }
                         width: Math.max(1, Theme.state.deck.length) * 104 + 20
                         height: 116
                         radius: 40
-                        color: Theme.s1
+                        color: Theme.materialColor(this, "menuSurface")
                         border { width: 1; color: strip.activeFocus ? Theme.fg : Theme.s2 }
                         Behavior on width { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         activeFocusOnTab: true
@@ -448,7 +450,7 @@ PanelWindow {
                     width: 88
                     height: Math.max(1, Theme.state.bar.length) * 68 + 20
                     radius: 44
-                    color: Theme.s1
+                    color: Theme.materialColor(this, "menuSurface")
                     border { width: 1; color: col.activeFocus ? Theme.fg : Theme.s2 }
                     Behavior on height { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                     activeFocusOnTab: true
@@ -540,6 +542,87 @@ PanelWindow {
             caption: "look · the home screen, live"
             property bool dim: false // colon is dimmed
             Timer { running: look.visible && root.visible && Theme.state.blink; interval: 500; repeat: true; onTriggered: look.dim = !look.dim }
+
+            Controls.ComboBox {
+                id: palettePicker
+                width: 760
+                height: 64
+                model: Theme.palettes
+                textRole: "name"
+                currentIndex: Theme.paletteIndex
+                onActivated: index => Theme.state.palette = Theme.palettes[index].id
+                font { family: Theme.mono; pixelSize: 14 }
+                leftPadding: 28
+                rightPadding: 56
+                contentItem: Text {
+                    text: "theme · " + palettePicker.displayText
+                    font: palettePicker.font
+                    color: Theme.fg
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                background: Rectangle {
+                    radius: 32
+                    color: Theme.s2
+                    border { width: palettePicker.activeFocus ? 2 : 1; color: palettePicker.activeFocus ? Theme.fg : Theme.s3 }
+                }
+                indicator: Icon {
+                    x: palettePicker.width - width - 24
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: palettePicker.popup.visible ? "\u{F0143}" : "\u{F0140}"
+                    color: Theme.fg
+                    font.pixelSize: 18
+                }
+                delegate: Controls.ItemDelegate {
+                    id: paletteOption
+                    required property var modelData
+                    required property int index
+                    readonly property var preview: Theme.light ? modelData.light : modelData.dark
+                    width: palettePicker.width - 12
+                    height: 48
+                    highlighted: palettePicker.highlightedIndex === index
+                    contentItem: Item {
+                        Row {
+                            x: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 5
+                            Repeater {
+                                model: [paletteOption.preview[1], paletteOption.preview[3], paletteOption.preview[5], paletteOption.preview[6]]
+                                Rectangle { required property var modelData; width: 8; height: 8; radius: 4; color: modelData }
+                            }
+                        }
+                        Text {
+                            x: 82
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: paletteOption.modelData.name
+                            font: palettePicker.font
+                            color: Theme.fg
+                        }
+                        Rectangle {
+                            visible: paletteOption.index === Theme.paletteIndex
+                            anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                            width: 6; height: 6; radius: 3
+                            color: Theme.fg
+                        }
+                    }
+                    background: Rectangle { radius: 20; color: paletteOption.highlighted ? Theme.s3 : "transparent" }
+                }
+                popup: Controls.Popup {
+                    y: palettePicker.height + 8
+                    width: palettePicker.width
+                    padding: 6
+                    implicitHeight: Math.min(contentItem.contentHeight, 320) + 12
+                    contentItem: ListView {
+                        clip: true
+                        implicitHeight: contentHeight
+                        model: palettePicker.popup.visible ? palettePicker.delegateModel : null
+                        currentIndex: palettePicker.highlightedIndex
+                        boundsBehavior: Flickable.StopAtBounds
+                        Controls.ScrollIndicator.vertical: Controls.ScrollIndicator {}
+                    }
+                    background: Rectangle { radius: 24; color: Theme.colors[1]; border { width: 1; color: Theme.s3 } }
+                }
+            }
 
             Row {
                 spacing: 40
@@ -646,7 +729,7 @@ PanelWindow {
                             width: w
                             height: desk.height - 2 * o
                             radius: rnd.v * desk.k
-                            color: Theme.s1
+                            color: Theme.materialColor(this, "menuSurface")
                             border { width: bord.v ? Math.max(1, bord.v * desk.k) : 0; color: index ? Theme.s3 : Theme.fg }
                             Behavior on x { enabled: root.r.motion; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                             Behavior on y { enabled: root.r.motion; NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
@@ -973,7 +1056,7 @@ PanelWindow {
             width: 64 * parent.k
             height: parent.height - 28 * parent.k
             radius: width / 2
-            color: Theme.s1
+            color: Theme.materialColor(this, "menuSurface")
             border { width: 1; color: Theme.s2 }
         }
     }

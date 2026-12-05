@@ -81,7 +81,7 @@ PanelWindow {
     WlrLayershell.namespace: "glyph-buds"
 
     Stage {
-        Rectangle {
+        GlassSurface {
             id: card
             x: 20
             // window with headroom at the top (40) for the spring overshoot; t = 0 -- card entirely below the screen edge
@@ -89,7 +89,7 @@ PanelWindow {
             width: 420
             height: 456
             radius: 44
-            color: Theme.s1
+            color: Theme.materialColor(this, "menuSurface")
             border { width: 1; color: Theme.s2 }
             opacity: Math.min(1, root.t * 1.5)
 

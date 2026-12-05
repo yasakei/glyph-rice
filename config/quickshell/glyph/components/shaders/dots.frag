@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     vec2 size;  // element size, px
     float pitch; // grid pitch, px. Not step: it is a built-in GLSL function, SPIRV-Cross renames it to _step and Qt will not find the uniform
+    float colorful;
     float circ;  // 1 -- only dots inside a circle (covers)
 };
 layout(binding = 1) uniform sampler2D source;
@@ -23,5 +24,5 @@ void main() {
     if (circ > 0.5 && distance(c, size * 0.5) > min(size.x, size.y) * 0.5) m = 0.0;
     vec4 t = texture(source, c / size);
     float l = dot(t.rgb, vec3(0.299, 0.587, 0.114)); // monochrome: colored covers are grey too
-    fragColor = vec4(vec3(l), t.a) * m * qt_Opacity;
+    fragColor = vec4(mix(vec3(l), t.rgb, colorful), t.a) * mix(m, circ > 0.5 ? 1.0 - smoothstep(min(size.x, size.y) * 0.5 - 1.0, min(size.x, size.y) * 0.5, distance(p, size * 0.5)) : 1.0, colorful) * qt_Opacity;
 }

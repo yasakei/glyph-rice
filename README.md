@@ -21,9 +21,9 @@ My fork of [**glyph-rice**](https://github.com/Nebelung-cloud/glyph-rice) by [**
 | **Bar** | launcher, workspaces, clock, tray | |
 | **Home** | clock, greeting, widgets (cava as a round Glyph Matrix), dot grid | |
 | **Glyph** | screen edges as OSD: volume, brightness, notifications, progress | |
-| **Launcher** | apps, commands, windows, calculator | `Super` |
+| **Launcher** | apps, commands, windows, calculator | Tap `Super` |
 | **Quick** | quick settings, game mode, media, notifications; also opens from the right edge | `Super` `A` |
-| **Deck** | dashboard from the bottom edge | `Super` `Space` |
+| **Deck** | dashboard from the top edge | `Super` `Space` |
 | **Prefs** | settings, bar and home layout | `Super` `I` |
 | **Shot** | screenshots, editor, recording | `Print` |
 | **Clip** | clipboard history | `Super` `V` |
@@ -35,6 +35,8 @@ My fork of [**glyph-rice**](https://github.com/Nebelung-cloud/glyph-rice) by [**
 | **Power** | power menu | `Super` `Esc` |
 | **Lock** | lock screen | `Super` `L` |
 | **Rice** | shell switcher, if Demon's Shot is installed too | `rice switch <name>` |
+
+Choose from 17 light and dark palettes, including Vapourglass, in Settings → Look. The selected palette also colors GTK 3, GTK 4/libadwaita, Qt through qtengine, Kitty, and window borders. Generated application palettes live in `$XDG_STATE_HOME/rice/glyph/apps` (default `~/.local/state/rice/glyph/apps`); some applications need reopening. Apps with their own theme engines retain their own styling.
 
 Also: Hyprland (Lua), hypridle, kitty, fish, starship, fastfetch, btop, cava (dots in fish; `command cava` for bars), GTK, Qt and folder colours.
 
@@ -93,7 +95,7 @@ hl.bind("SUPER + G", hl.dsp.global("shell:game"))  -- game mode has no key by de
 
 | | |
 |---|---|
-| **Shell** | `quickshell` (Qt 6.9+) · `hyprland` 0.56+ · `hypridle` · `hyprsunset` · `xdg-desktop-portal-hyprland` · `jq` · `curl` · `python3` · `libqalculate` |
+| **Shell** | `quickshell` (Qt 6.9+) · `hyprland` 0.56+ · `hypridle` · `hyprsunset` · `xdg-desktop-portal-hyprland` · `jq` · `curl` · `python3` · `python-pillow` · `libqalculate` |
 | **System** | `networkmanager` · `bluez` · `pipewire` · `pipewire-pulse` · `pipewire-alsa` · `wireplumber` · `upower` · `power-profiles-daemon` · `brightnessctl` · `libnotify` · `playerctl` · `polkit-gnome` · `gnome-keyring` · `geoclue` |
 | **Capture** | `grim` · `slurp` · `imagemagick` · `libvips` · `gpu-screen-recorder` · `cliphist` · `wl-clipboard` |
 | **Terminal** | `kitty` · `fish` · `starship` · `fastfetch` · `btop` · `cava` · `eza` · `zoxide` · `direnv` |

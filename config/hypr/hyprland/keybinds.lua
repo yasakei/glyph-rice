@@ -6,12 +6,19 @@ local fn   = require("hyprland.functions")
 -- (hyprwm/Hyprland#15952, #15050), so we catch the Super release by polling the key state instead of bindr.
 -- Without swallowing Super+1 it would open the launcher too -- every Super+<key> that is not consumed cancels the tap.
 local superDown, superTap = false, false
+local pollMs, tapLimitMs = 25, 300
+local heldMs = 0
 -- binds on the modifiers themselves are also dead in 0.57, so we watch Super+Shift/Ctrl/Alt here as well
 local otherMods = { "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R" }
 hl.timer(function()
     local down = hl.is_key_down("Super_L") or hl.is_key_down("Super_R")
     if down then
-        if not superDown then superDown, superTap = true, true end
+        if not superDown then
+            superDown, superTap, heldMs = true, true, 0
+        elseif superTap then
+            heldMs = heldMs + pollMs
+            if heldMs >= tapLimitMs then superTap = false end
+        end
         if superTap then
             for _, sym in ipairs(otherMods) do
                 if hl.is_key_down(sym) then superTap = false break end
@@ -23,7 +30,7 @@ hl.timer(function()
         superTap = false
         if tap then hl.dispatch(hl.dsp.global("shell:launcher")) end
     end
-end, { timeout = 25, type = "repeat" })
+end, { timeout = pollMs, type = "repeat" })
 for _, key in ipairs({
     -- workspaces
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -36,7 +43,7 @@ for _, key in ipairs({
     "mouse:272", "mouse:273", "mouse:274", "mouse:275", "mouse:276", "mouse:277",
     "mouse_up", "mouse_down",
 }) do
-    hl.bind("SUPER + " .. key, function() superTap = false end, { non_consuming = true })
+    hl.bind("SUPER + " .. key, function() superDown, superTap = true, false end, { non_consuming = true })
 end
 
 -- Misc

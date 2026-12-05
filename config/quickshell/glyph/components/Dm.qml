@@ -1,7 +1,9 @@
 import QtQuick
+import qs
 
 // dot mask for layer.effect: `layer.enabled: true; layer.effect: Dm { step: 6 }` -- covers, weather, orb on the wallpaper
 ShaderEffect {
+    readonly property real colorful: Theme.glass ? 1 : 0
     property real step: 5
     readonly property real pitch: step // shader uniform: the name step is taken in GLSL
     property bool circle: false // dots only inside a circle

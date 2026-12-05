@@ -25,7 +25,7 @@ PanelWindow {
         SysStats.sample(); // fresh uptime
         visible = true;
     }
-    function close() { visible = false; }
+    function close() { visible = false; Theme.menuClosed(); }
     function accept() {
         close();
         items[sel][1]();
@@ -39,14 +39,15 @@ PanelWindow {
     WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "glyph-power"
 
-    Rectangle {
+    GlassSurface {
         anchors.fill: parent
-        color: Theme.fade(Theme.bg, 0.96)
+        color: Theme.glass ? Theme.menuSurface : Theme.fade(Theme.bg, 0.96)
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
 
     Stage {
         id: stage
+        transform: MenuMotion { opened: root.visible; origin.x: stage.width / 2; origin.y: stage.height / 2 }
         focus: true
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Up || e.key === Qt.Key_K) root.sel = (root.sel + 4) % 5;

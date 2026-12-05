@@ -7,5 +7,5 @@ Text {
     font { family: Theme.nf; pixelSize: 19 }
     topPadding: lead
     bottomPadding: lead
-    color: Theme.fg
+    color: Theme.glass ? Theme.materialColor(this, "accent") : Theme.fg
 }

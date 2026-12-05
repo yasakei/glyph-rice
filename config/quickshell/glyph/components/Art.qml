@@ -19,12 +19,12 @@ Item {
             strokeWidth: -1
             fillGradient: ConicalGradient {
                 centerX: root.width / 2; centerY: root.height / 2; angle: 50
-                GradientStop { position: 0; color: "#FFFFFF" }
-                GradientStop { position: 0.2; color: "#444444" }
-                GradientStop { position: 0.4; color: "#DDDDDD" }
-                GradientStop { position: 0.6; color: "#111111" }
-                GradientStop { position: 0.8; color: "#BBBBBB" }
-                GradientStop { position: 1; color: "#FFFFFF" }
+                GradientStop { position: 0; color: Theme.glass ? Theme.accents[0] : "#FFFFFF" }
+                GradientStop { position: 0.2; color: Theme.glass ? Theme.accents[1] : "#444444" }
+                GradientStop { position: 0.4; color: Theme.glass ? Theme.accents[2] : "#DDDDDD" }
+                GradientStop { position: 0.6; color: Theme.glass ? Theme.accents[3] : "#111111" }
+                GradientStop { position: 0.8; color: Theme.glass ? Theme.accents[4] : "#BBBBBB" }
+                GradientStop { position: 1; color: Theme.glass ? Theme.accents[0] : "#FFFFFF" }
             }
             PathRectangle { width: root.width; height: root.height }
         }

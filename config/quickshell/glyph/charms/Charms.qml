@@ -24,14 +24,14 @@ PanelWindow {
 
     property bool shown: false
     property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.shown; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
 
     function open() {
         input.text = "";
         sel = 0;
         shown = true;
     }
-    function close() { shown = false; }
+    function close() { shown = false; Theme.menuClosed(); }
     function toggle() { shown ? close() : open(); }
     function go(i) { if (view.length) sel = Math.max(0, Math.min(i, view.length - 1)); }
 
@@ -46,7 +46,7 @@ PanelWindow {
     onSelChanged: grids.itemAt(tab)?.positionViewAtIndex(sel, GridView.Contain)
     onVisibleChanged: if (visible) input.forceActiveFocus()
 
-    visible: t > 0
+    visible: root.shown
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -64,15 +64,16 @@ PanelWindow {
     Stage {
         id: stage
 
-        Rectangle {
+        GlassSurface {
             id: panel
+            transform: MenuMotion { opened: root.shown; origin.x: panel.width / 2; origin.y: 0 }
             x: (stage.width - width) / 2
-            y: 140 + 24 * (1 - root.t)
+            y: stage.height + (140 - stage.height) * root.t
             width: 1120
             height: Math.min(stage.height - 280, 760)
-            opacity: root.t
+            opacity: 1
             radius: 44
-            color: Theme.s1
+            color: Theme.materialColor(this, "menuSurface")
             border { width: 1; color: Theme.s2 }
             MouseArea { anchors.fill: parent }
 

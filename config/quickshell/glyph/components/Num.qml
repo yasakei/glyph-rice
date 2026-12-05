@@ -9,5 +9,5 @@ Text {
     font { family: Theme.dot; pixelSize: 44; weight: Font.Black; variableAxes: ({ "ROND": 100, "wght": 900 }) }
     topPadding: lead
     bottomPadding: lead
-    color: Theme.fg
+    color: Theme.materialColor(this, "fg")
 }

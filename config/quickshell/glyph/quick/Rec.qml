@@ -13,7 +13,7 @@ Rectangle {
 
     height: list.height + 32
     radius: 30
-    color: Theme.s2
+    color: Theme.materialColor(this, "s2")
 
     Column {
         id: list
@@ -35,12 +35,12 @@ Rectangle {
             width: list.width
             height: 54
             radius: 27
-            color: Theme.fg
+            color: Theme.materialColor(this, "fg")
             Row {
                 anchors.centerIn: parent
                 spacing: 10
                 Rectangle { visible: Sys.rec; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Theme.red }
-                Lb { anchors.verticalCenter: parent.verticalCenter; text: Sys.rec ? "stop recording" : "start recording"; color: Theme.ink }
+                Lb { anchors.verticalCenter: parent.verticalCenter; text: Sys.rec ? "stop recording" : "start recording"; color: Theme.materialColor(this, "ink") }
             }
             TapHandler { onTapped: root.start() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -71,7 +71,7 @@ Rectangle {
                 width: track.cell
                 height: parent.height - 8
                 radius: height / 2
-                color: Theme.fg
+                color: Theme.materialColor(this, "fg")
                 Behavior on x { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
             }
             Repeater {
@@ -83,7 +83,7 @@ Rectangle {
                     x: 4 + track.cell * index
                     width: track.cell
                     height: track.height
-                    Lb { anchors.centerIn: parent; px: 10; text: cell.modelData; color: ch.cur === cell.index ? Theme.ink : Theme.grey }
+                    Lb { anchors.centerIn: parent; px: 10; text: cell.modelData; color: ch.cur === cell.index ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "grey") }
                     TapHandler { onTapped: { root.touched(); ch.picked(cell.index); } }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                 }

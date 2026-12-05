@@ -383,7 +383,7 @@ Scope {
             }
 
             // card: Surface, 40 rounding, snapshot with 24 rounding -- concentric
-            Rectangle {
+            GlassSurface {
                 id: card
                 property real t: 0
                 visible: !root.shotRec
@@ -393,7 +393,7 @@ Scope {
                 width: 360
                 height: col.height + 32
                 radius: 40
-                color: Theme.s1
+                color: Theme.materialColor(this, "menuSurface")
                 border { width: 1; color: Theme.s2 }
 
                 Column {

@@ -15,7 +15,7 @@ import qs.settings
 Singleton {
     id: root
 
-    // deck (bottom panel) open -- SysStats needs detailed polling, as on an empty workspace (Home)
+    // deck (top panel) open -- SysStats needs detailed polling, as on an empty workspace (Home)
     property bool deckOpen: false
     // wallpaper picker open -- home changes the wallpaper immediately, without a wave: the picker already showed it
     property bool wallOpen: false

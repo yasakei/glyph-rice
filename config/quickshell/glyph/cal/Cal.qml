@@ -13,14 +13,14 @@ PanelWindow {
 
     property bool open: false
     function toggle() { open = !open; }
-    function close() { open = false; }
+    function close() { open = false; Theme.menuClosed(); }
     property int shift: 0 // months from the current one
     onOpenChanged: if (open) shift = 0
 
     property real t: open ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.open; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
 
-    visible: t > 0
+    visible: root.open
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -41,15 +41,16 @@ PanelWindow {
     }
 
     Stage {
-        Rectangle {
+        GlassSurface {
             id: panel
-            x: 92 - 24 * (1 - root.t) // right edge of the bar pill (14 + 64) and gap 14
+            transform: MenuMotion { opened: root.open; origin.x: panel.width / 2; origin.y: 0 }
+            x: 92 - (panel.width + 92) * (1 - root.t) // right edge of the bar pill (14 + 64) and gap 14
             anchors.verticalCenter: parent.verticalCenter
             width: 440
             height: col.height + 52
-            opacity: root.t
+            opacity: 1
             radius: 36
-            color: Theme.s1
+            color: Theme.materialColor(this, "menuSurface")
             border { width: 1; color: Theme.s2 }
             focus: true
             Keys.onPressed: e => {

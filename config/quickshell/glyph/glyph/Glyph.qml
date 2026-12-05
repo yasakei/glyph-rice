@@ -172,7 +172,7 @@ Scope {
                         height: (40 + (full - 40) * grow + 12) * drop // place in the stack grows and collapses with the tile
                         Timer { running: !c.leaving && !hov.hovered; interval: 4000; onTriggered: root.dismiss(c.key) }
 
-                        Rectangle {
+                        GlassSurface {
                             width: 140 + (600 - 140) * c.grow
                             height: 40 + (c.full - 40) * c.grow
                             x: (600 - width) / 2
@@ -180,7 +180,7 @@ Scope {
                             opacity: c.drop
                             radius: Math.min(34, height / 2)
                             clip: true
-                            color: Theme.s1
+                            color: Theme.materialColor(this, "menuSurface")
                             border { width: 1; color: c.crit ? Theme.red : Theme.fg }
 
                             // content -- at full size in the center: text width does not change while the tile grows
@@ -319,13 +319,13 @@ Scope {
         Stage { id: st }
     }
     // value capsule next to the strip; vertical -- content stacked
-    component Tag: Rectangle {
+    component Tag: GlassSurface {
         default property alias content: box.data
         property bool vertical
         width: vertical ? Math.max(52, box.width + 24) : box.width + 32
         height: vertical ? box.height + 36 : 52
         radius: Math.min(width, height) / 2
-        color: Theme.s1
+        color: Theme.materialColor(this, "menuSurface")
         border { width: 1; color: Theme.s2 }
         Grid {
             id: box

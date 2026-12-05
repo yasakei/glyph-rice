@@ -20,5 +20,5 @@ PanelWindow {
     WlrLayershell.namespace: "glyph-hot"
 
     HoverHandler { id: hov; onHoveredChanged: hovered ? dwell.restart() : dwell.stop() }
-    Timer { id: dwell; interval: 150; onTriggered: if (hov.hovered) root.triggered() }
+    Timer { id: dwell; interval: 150; onTriggered: if (hov.hovered && Theme.canHover()) root.triggered() }
 }

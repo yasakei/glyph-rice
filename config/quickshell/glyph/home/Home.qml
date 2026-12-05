@@ -166,10 +166,10 @@ PanelWindow {
         }
 
         // rings: cpu, memory, gpu, disk, battery
-        Component { id: cpuW; RingW { f: SysStats.cpu; value: Math.round(SysStats.cpu * 100); label: "cpu %" } }
-        Component { id: ramW; RingW { f: SysStats.mem; value: Math.round(SysStats.mem * 100); label: "ram %" } }
-        Component { id: gpuW; RingW { f: SysStats.gpu; value: Math.round(SysStats.gpu * 100); label: `gpu · ${Math.round(SysStats.gpuTemp)}°` } }
-        Component { id: diskW; RingW { f: SysStats.disks[0]?.used ?? 0; value: Math.round((SysStats.disks[0]?.used ?? 0) * 100); label: "disk %" } }
+        Component { id: cpuW; RingW { on: Theme.accents[0]; f: SysStats.cpu; value: Math.round(SysStats.cpu * 100); label: "cpu %" } }
+        Component { id: ramW; RingW { on: Theme.accents[1]; f: SysStats.mem; value: Math.round(SysStats.mem * 100); label: "ram %" } }
+        Component { id: gpuW; RingW { on: Theme.accents[2]; f: SysStats.gpu; value: Math.round(SysStats.gpu * 100); label: `gpu · ${Math.round(SysStats.gpuTemp)}°` } }
+        Component { id: diskW; RingW { on: Theme.accents[3]; f: SysStats.disks[0]?.used ?? 0; value: Math.round((SysStats.disks[0]?.used ?? 0) * 100); label: "disk %" } }
         Component {
             id: batteryW
             RingW {
@@ -249,27 +249,32 @@ PanelWindow {
             id: catW
             W {
                 id: cw
-                AnimatedImage { id: cat; anchors.fill: fx; opacity: 0; source: "cat.gif"; playing: root.home } // texture for fx, see Wall
+                AnimatedImage { id: cat; anchors.fill: fx; opacity: 0; source: "cat-happy.gif"; playing: root.home } // texture for fx, see Wall
                 ShaderEffect {
                     id: fx
-                    anchors { fill: parent; margins: 12 }
+                    anchors.fill: parent
                     readonly property size size: Qt.size(width, height)
                     readonly property point origin: Qt.point(0, 0)
-                    readonly property size cropA: Qt.size(1, 1)
+                    readonly property size cropA: {
+                        const imageAspect = cat.implicitWidth / Math.max(1, cat.implicitHeight);
+                        const tileAspect = width / Math.max(1, height);
+                        return imageAspect > tileAspect ? Qt.size(tileAspect / imageAspect, 1) : Qt.size(1, imageAspect / tileAspect);
+                    }
                     readonly property size cropB: cropA
                     readonly property color lo: Theme.light ? Theme.fg : Theme.bg
                     readonly property color hi: Theme.light ? Theme.bg : Theme.fg
                     readonly property color bg: cw.color // transparent in the gif -- into the tile color
                     readonly property real pitch: 6
-                    readonly property real dots: 1
-                    readonly property real mono: 1
+                    readonly property real dots: Theme.glass ? 0 : 1
+                    readonly property real mono: Theme.glass ? 0 : 1
                     readonly property real bright: 1
                     readonly property real wave: 0
                     readonly property real hasA: cat.status === Image.Ready ? 1 : 0
                     readonly property real hasB: 0
+                    readonly property real cornerRadius: cw.radius
                     readonly property var srcA: cat
                     readonly property var srcB: cat
-                    fragmentShader: Qt.resolvedUrl("../components/shaders/wall.frag.qsb")
+                    fragmentShader: Qt.resolvedUrl("../components/shaders/cat.frag.qsb")
                 }
             }
         }
@@ -351,17 +356,19 @@ PanelWindow {
         }
     }
 
-    component W: Rectangle {
+    component W: GlassSurface {
+        refract: true
         property int span: 1
         property bool round
         width: span * 220 + (span - 1) * 20
         height: 220
         radius: round ? 110 : 40
-        color: Theme.s1
+        color: Theme.glass ? "transparent" : Theme.s1
         border { width: 1; color: Theme.s2 }
     }
     // round widget: ring of dots lit by fraction f, number and label in the center
-    component RingW: Rectangle {
+    component RingW: GlassSurface {
+        refract: true
         id: rw
         property real f
         property string value
@@ -370,7 +377,7 @@ PanelWindow {
         width: 220
         height: 220
         radius: 110
-        color: Theme.s1
+        color: Theme.glass ? "transparent" : Theme.s1
         border { width: 1; color: Theme.s2 }
         Ring { anchors { fill: parent; margins: 12 } f: rw.f; on: rw.on }
         Column {

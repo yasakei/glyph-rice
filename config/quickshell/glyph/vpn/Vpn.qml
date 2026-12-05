@@ -212,7 +212,7 @@ PanelWindow {
     property int cur: 0 // keyboard cursor over nodes
     property bool shown: false
     property real t: shown ? 1 : 0
-    Behavior on t { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    Behavior on t { enabled: root.shown; NumberAnimation { duration: Theme.menuDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.menuCurve } }
 
     function open() {
         cur = Math.max(0, ways.findIndex(w => w.on));
@@ -220,11 +220,11 @@ PanelWindow {
         shown = true;
         panel.forceActiveFocus();
     }
-    function close() { shown = false; }
+    function close() { shown = false; Theme.menuClosed(); }
     function toggle() { shown ? close() : open(); }
     onVisibleChanged: if (visible) list.positionViewAtIndex(cur, ListView.Contain)
 
-    visible: t > 0
+    visible: root.shown
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -242,15 +242,16 @@ PanelWindow {
     Stage {
         id: stage
 
-        Rectangle {
+        GlassSurface {
             id: panel
+            transform: MenuMotion { opened: root.shown; origin.x: panel.width / 2; origin.y: 0 }
             x: (stage.width - width) / 2
             y: (stage.height - height) / 2 - 20 + 24 * (1 - root.t)
             width: 1040
             height: 760
-            opacity: root.t
+            opacity: 1
             radius: 44
-            color: Theme.s1
+            color: Theme.materialColor(this, "menuSurface")
             border { width: 1; color: Theme.s2 }
             focus: true
             MouseArea { anchors.fill: parent } // clicking the panel does not close it

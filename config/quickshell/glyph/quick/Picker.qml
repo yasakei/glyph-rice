@@ -60,7 +60,7 @@ Rectangle {
     visible: kind === "wifi" || kind === "bt"
     height: list.height + 32
     radius: 30
-    color: Theme.s2
+    color: Theme.materialColor(this, "s2")
 
     Column {
         id: list
@@ -86,7 +86,7 @@ Rectangle {
                 elide: Text.ElideRight
                 visible: !!root.err || !!root.ask
                 text: root.err || "cancel"
-                color: Theme.fg
+                color: Theme.materialColor(this, "fg")
                 TapHandler { onTapped: { root.touched(); root.err = ""; root.ask = null; } }
             }
         }
@@ -102,7 +102,7 @@ Rectangle {
                 width: list.width
                 height: 56
                 radius: 28
-                color: hov.hovered ? Theme.s3 : "transparent"
+                color: hov.hovered ? Theme.materialColor(this, "s3") : "transparent"
 
                 Rectangle {
                     id: ic
@@ -111,12 +111,12 @@ Rectangle {
                     width: 44
                     height: 44
                     radius: 22
-                    color: row.on ? Theme.fg : Theme.s3
+                    color: row.on ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "s3")
                     Icon {
                         anchors.centerIn: parent
                         text: root.isWifi ? root.bars(row.o) : root.btIcon(row.o.icon)
                         font.pixelSize: 19
-                        color: row.on ? Theme.ink : Theme.fg
+                        color: row.on ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "fg")
                         // connecting -- the icon breathes
                         SequentialAnimation on opacity {
                             running: row.busy
@@ -129,7 +129,7 @@ Rectangle {
                 }
                 Column {
                     anchors { left: ic.right; leftMargin: 14; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                    Text { width: parent.width; elide: Text.ElideRight; text: row.o.name || row.o.address; font { family: Theme.ui; pixelSize: 15; weight: Font.DemiBold } color: Theme.fg }
+                    Text { width: parent.width; elide: Text.ElideRight; text: row.o.name || row.o.address; font { family: Theme.ui; pixelSize: 15; weight: Font.DemiBold } color: Theme.materialColor(this, "fg") }
                     Lb {
                         px: 10
                         text: root.isWifi
@@ -160,7 +160,7 @@ Rectangle {
             height: 56
             radius: 28
             color: Theme.s1
-            border { width: 1; color: Theme.s3 }
+            border { width: 1; color: Theme.materialColor(this, "s3") }
             onVisibleChanged: if (visible) pw.forceActiveFocus()
             TextInput {
                 id: pw
@@ -168,12 +168,12 @@ Rectangle {
                 echoMode: TextInput.Password
                 passwordCharacter: "•"
                 font { family: Theme.mono; pixelSize: 16; letterSpacing: 2 }
-                color: Theme.fg
-                selectionColor: Theme.fg
-                selectedTextColor: Theme.ink
+                color: Theme.materialColor(this, "fg")
+                selectionColor: Theme.materialColor(this, "fg")
+                selectedTextColor: Theme.materialColor(this, "ink")
                 clip: true
                 onAccepted: if (text) go.send()
-                Lb { visible: !pw.text; anchors.verticalCenter: parent.verticalCenter; text: "enter password"; color: Theme.mute }
+                Lb { visible: !pw.text; anchors.verticalCenter: parent.verticalCenter; text: "enter password"; color: Theme.materialColor(this, "mute") }
             }
             Rectangle {
                 id: go
@@ -182,8 +182,8 @@ Rectangle {
                 width: 44
                 height: 44
                 radius: 22
-                color: pw.text ? Theme.fg : Theme.s3
-                Icon { anchors.centerIn: parent; text: "\u{F0054}"; font.pixelSize: 19; color: pw.text ? Theme.ink : Theme.grey }
+                color: pw.text ? Theme.materialColor(this, "fg") : Theme.materialColor(this, "s3")
+                Icon { anchors.centerIn: parent; text: "\u{F0054}"; font.pixelSize: 19; color: pw.text ? Theme.materialColor(this, "ink") : Theme.materialColor(this, "grey") }
                 TapHandler { onTapped: if (pw.text) go.send() }
             }
         }
