@@ -60,11 +60,9 @@ PanelWindow {
     readonly property var btDev: Bluetooth.devices.values.find(d => d.connected) ?? null
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
-    Rectangle {
+    MouseArea {
         anchors.fill: parent
-        color: "#000000"
-        opacity: (Theme.glass ? 0 : 0.35) * root.t
-        MouseArea { anchors.fill: parent; onClicked: root.close() }
+        onClicked: root.close()
     }
 
     Stage {
