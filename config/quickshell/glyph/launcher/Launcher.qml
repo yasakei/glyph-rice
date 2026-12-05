@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 
-// launcher: tap Super or Super+Space. Panel 860 centered, screen dims to 74%. Search pill with a red caret,
+// launcher: tap Super. Panel 860 centered, screen dims to 74%. Search pill with a red caret,
 // modes as chips (Tab): apps / run / windows / calc. No query -- "recent" and all apps in a grid of 6, alphabet on the right.
 // Appears like Charms and Clip: rises 24 and fades. Icons -- monochrome glyphs in circles, unknown ones -- the icon itself as dots; selected -- white circle
 PanelWindow {

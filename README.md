@@ -23,7 +23,7 @@ My fork of [**glyph-rice**](https://github.com/Nebelung-cloud/glyph-rice) by [**
 | **Glyph** | screen edges as OSD: volume, brightness, notifications, progress | |
 | **Launcher** | apps, commands, windows, calculator | Tap `Super` |
 | **Quick** | quick settings, game mode, media, notifications; also opens from the right edge | `Super` `A` |
-| **Deck** | dashboard from the top edge | `Super` `Space` |
+| **Deck** | dashboard from the top edge | `Ctrl` `Alt` `Space` |
 | **Prefs** | settings, bar and home layout | `Super` `I` |
 | **Shot** | screenshots, editor, recording | `Print` |
 | **Clip** | clipboard history | `Super` `V` |

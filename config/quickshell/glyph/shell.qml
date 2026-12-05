@@ -99,8 +99,7 @@ ShellRoot {
         description: "launcher (tap Super)"
         onPressed: launcher.toggle()
     }
-    // Super+Space (altar in demonshot) -- deck, top dashboard: the launcher is already on tapping Super
-    Shortcut { name: "altar"; description: "deck: top dashboard"; onPressed: deck.toggle() }
+    Shortcut { name: "deck"; description: "top dashboard"; onPressed: deck.toggle() }
     Shortcut { name: "quick"; description: "quick settings"; onPressed: quick.toggle() }
     Shortcut { name: "ward"; description: "quick settings"; onPressed: quick.toggle() } // Super+N in demonshot -- same toggles
     Shortcut { name: "settings"; description: "settings"; onPressed: prefs.toggle() }

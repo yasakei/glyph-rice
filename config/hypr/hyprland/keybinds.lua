@@ -47,7 +47,8 @@ for _, key in ipairs({
 end
 
 -- Misc
-hl.bind(vars.kbAltar, hl.dsp.global("shell:altar"))
+hl.bind(vars.kbAltar, hl.dsp.global("shell:altar")) -- Demon's Shot
+hl.bind("CTRL + ALT + Space", hl.dsp.global("shell:deck"))
 hl.bind("SUPER + I", hl.dsp.global("shell:settings"))
 hl.bind("SUPER + N", hl.dsp.global("shell:ward"))
 hl.bind("SUPER + P", hl.dsp.global("shell:pact"))
