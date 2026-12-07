@@ -45,11 +45,11 @@ ShellRoot {
             required property var modelData
             Back { screen: s.modelData }
             Home { screen: s.modelData }
-            Hot { screen: s.modelData; onTriggered: quick.peek() }
+            Hot { screen: s.modelData; onTriggered: quick.peek(s.modelData) }
             Bar {
                 screen: s.modelData
                 onMarkClicked: launcher.toggle()
-                onTrayClicked: quick.toggle()
+                onTrayClicked: quick.toggle(s.modelData)
                 onPowerClicked: power.visible ? power.close() : power.open()
                 onClockClicked: cal.toggle()
             }

@@ -155,6 +155,7 @@ Singleton {
             property var widgets: ["weather", "calendar", "cpu", "player", "buds", "system"] // home bento in order, see kinds
             property var hiddenHomeItems: []
             property var homePositions: ({})
+            property bool homeLayoutLocked: false
             property bool clock24: true
             property bool blink: true      // clock colon blinks
             property string name: ""       // in the greeting; empty -- $USER
@@ -169,6 +170,7 @@ Singleton {
             property int rounding: 20      // hypr windows
             property bool edges: true      // Glyph strips at the edges (volume/brightness, flashes, progress)
             property int briSteps: 20      // brightness from the keys: divisions per scale, 40/20/10 -- step 2.5/5/10 %
+            property bool quickCorner: false
             property bool quickHover: true // quick settings on hover at the right edge
             property bool deckHover: true  // deck -- top-center panel, slides out on hovering the edge
             property var deck: ["clock", "weather", "perf", "net", "media"] // its sections in order, see decks
@@ -183,8 +185,27 @@ Singleton {
         }
     }
 
-    // bento widgets: id -> width in cells (3-column x 3-row grid, 220 each). Does not fit -- not shown
+    // Home tile widths in 220-unit cells.
     readonly property var kinds: ({ weather: 1, calendar: 1, cpu: 1, ram: 1, gpu: 1, disk: 1, battery: 1, buds: 1, player: 2, system: 3, cat: 1, cava: 1 })
+
+    readonly property var homeCells: {
+        const cells = [];
+        let row = 0, col = 0;
+        for (const [i, id] of (st.widgets ?? []).entries()) {
+            const span = kinds[id];
+            if (!span) continue;
+            if (col + span > (row < 3 ? 3 : 4)) {
+                row++;
+                col = 0;
+            }
+            cells.push({ id, i, row, col, span, fits: row < 3 });
+            col += span;
+        }
+        return cells;
+    }
+
+    readonly property int quickHotWidth: st.quickCorner ? 12 : 2
+    function quickHotHeight(screenHeight) { return st.quickCorner ? 12 : Math.round(screenHeight * 0.8); }
     // deck sections
     readonly property var decks: ["clock", "weather", "perf", "net", "media"]
     // bar tray

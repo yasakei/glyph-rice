@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import Quickshell.Services.Notifications
@@ -10,7 +11,7 @@ import qs.settings
 import qs.services
 
 // quick settings: Super+A or click the tray. Panel 470 at the right edge, pinned to the bottom, slides in from the right: clock, Wi-Fi/Bluetooth pills,
-// round tiles, sliders (filled -- white pill, empty -- dots), mini player, notifications. Windows behind it dim by 35%
+// round tiles, sliders (filled -- white pill, empty -- dots), mini player, notifications.
 PanelWindow {
     id: root
 
@@ -21,20 +22,21 @@ PanelWindow {
     // peeked -- opened by hovering the right edge (Hot): does not take the keyboard, cursor left the panel -- closes by itself
     property bool peeked: false
     property bool pendingOpen: false
-    function showMenu(hover) {
+    function showMenu(hover, targetScreen) {
+        screen = targetScreen ?? Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0];
         peeked = hover;
         pendingOpen = true;
         const sc = screen ?? Quickshell.screens[0];
         backdrop.sample((sc?.x ?? 0) + (sc?.width ?? 1920) - 484 * Theme.s, (sc?.y ?? 0) + Math.max(0, (sc?.height ?? 1080) - panel.height * Theme.s - 14 * Theme.s), 470 * Theme.s, Math.min(panel.height * Theme.s, sc?.height ?? 1080));
     }
     MenuBackdrop { id: backdrop; onReady: { if (root.pendingOpen) { root.pendingOpen = false; root.open = true; } } }
-    function toggle() { if (open || pendingOpen) close(); else showMenu(false); }
+    function toggle(targetScreen) { if (open || pendingOpen) close(); else showMenu(false, targetScreen); }
     function close() { pendingOpen = false; backdrop.cancel(); open = false; Theme.menuClosed(); }
     // Clicking enables keyboard controls; moving away still closes like the top dashboard.
     function pin() { peeked = false; }
-    function peek() {
+    function peek(targetScreen) {
         if (open || pendingOpen || !Theme.canHover()) return;
-        showMenu(true);
+        showMenu(true, targetScreen);
     }
     // open list: "wifi" | "bt" -- under the pills (Picker), "rec" -- under the tiles (Rec), "" -- nothing
     property string pick: ""
@@ -389,8 +391,9 @@ PanelWindow {
     // Hot strip: the panel lies on top of it, the cursor on it holds the panel, like the panel itself
     Item {
         anchors { right: parent.right; bottom: parent.bottom }
-        width: 2
-        height: Math.round(parent.height * 0.8)
+        visible: Theme.state.quickHover
+        width: Theme.quickHotWidth
+        height: Theme.quickHotHeight(parent.height)
         HoverHandler { id: edge }
     }
 

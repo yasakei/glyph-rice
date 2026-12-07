@@ -25,7 +25,7 @@ My fork of [**glyph-rice**](https://github.com/Nebelung-cloud/glyph-rice) by [**
 | **Quick** | quick settings, game mode, media, notifications; also opens from the right edge | `Super` `A` |
 | **Deck** | dashboard from the top edge | `Ctrl` `Alt` `Space` |
 | **Prefs** | settings, bar and home layout | `Super` `I` |
-| **Shot** | screenshots, editor, recording | `Print` |
+| **Shot** | drag to save and copy an area, or choose a window, full screen, or recording | `Print` or `Super` `Shift` `S` |
 | **Clip** | clipboard history | `Super` `V` |
 | **Charms** | emoji, kaomoji, symbols | `Super` `.` |
 | **Walls** | wallpapers as dots | `Super` `Shift` `W` |
@@ -35,6 +35,8 @@ My fork of [**glyph-rice**](https://github.com/Nebelung-cloud/glyph-rice) by [**
 | **Power** | power menu | `Super` `Esc` |
 | **Lock** | lock screen | `Super` `L` |
 | **Rice** | shell switcher, if Demon's Shot is installed too | `rice switch <name>` |
+
+Screenshots go to the `shots` folder in your Pictures directory. Click the preview to annotate, then choose **Save & copy**.
 
 Choose from 17 light and dark palettes, including Vapourglass, in Settings → Look. The selected palette also colors GTK 3, GTK 4/libadwaita, Qt through qtengine, Kitty, and window borders. Generated application palettes live in `$XDG_STATE_HOME/rice/glyph/apps` (default `~/.local/state/rice/glyph/apps`); some applications need reopening. Apps with their own theme engines retain their own styling.
 

@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.components
 
-// view tray: a circle for each. White -- present, grey -- present but does not fit (dim), dark -- absent. Click or Enter -- add/remove;
+// view tray: a circle for each. White -- present, dark -- absent. Click or Enter -- add/remove;
 // left/right -- cursor (ring around it) while the tray is focused. widths -- width in cells, as dots under the name.
 // Does not fit in 1100 (page starts at x 800) -- wraps, rows split evenly: 12 views -- 6 + 6, not 11 + 1
 Grid {
@@ -14,7 +14,6 @@ Grid {
     property var ids: []
     property var icons: ({})
     property var used: []
-    property var dim: []
     property var widths: null
     property int cur: 0
     signal toggled(string key)
@@ -52,7 +51,7 @@ Grid {
                     width: 64
                     height: 64
                     radius: 32
-                    color: !it.on ? Theme.s2 : root.dim.includes(it.modelData) ? Theme.grey : Theme.fg
+                    color: it.on ? Theme.fg : Theme.s2
                     Behavior on color { ColorAnimation { duration: Theme.t } }
                     Icon { anchors.centerIn: parent; text: root.icons[it.modelData] ?? ""; font.pixelSize: 26; color: it.on ? Theme.ink : Theme.grey }
                 }

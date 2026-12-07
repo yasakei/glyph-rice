@@ -99,21 +99,6 @@ PanelWindow {
         if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) return cut(key, cur);
         return -1;
     }
-    // bento layout, like home (and like grid-auto-flow in the concept): left to right, top to bottom; does not fit in a row -- next row,
-    // the hole remains; three rows, beyond that -- skipped
-    function pack(ids) {
-        let row = 0, col = 0;
-        return ids.map((w, i) => {
-            const span = Theme.kinds[w] ?? 1;
-            if (col + span > 3) {
-                row++;
-                col = 0;
-            }
-            const c = { id: w, i, row, col, span, fits: row < 3 };
-            col += span;
-            return c;
-        });
-    }
 
     SystemClock { id: clock; enabled: root.visible; precision: SystemClock.Minutes }
     readonly property string hello: { const h = clock.date.getHours(); return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
@@ -209,7 +194,7 @@ PanelWindow {
             k: 0
             property bool showTiles: false
             caption: showTiles ? `home · bento 3 × 3 · ${used} of 9 cells` : "home · desktop layout"
-            readonly property var cells: root.pack(Theme.state.widgets)
+            readonly property var cells: Theme.homeCells
             readonly property var placed: cells.filter(c => c.fits)
             readonly property var off: cells.filter(c => !c.fits)
             readonly property int used: placed.reduce((a, c) => a + c.span, 0)
@@ -252,11 +237,17 @@ PanelWindow {
                         }
                     }
                 }
-                Lb { text: "Drag items and tiles on the desktop to move them." }
-                Act {
-                    icon: "\u{F0450}"
-                    text: "reset positions"
-                    onHit: Theme.state.homePositions = ({})
+                Lb { text: Theme.state.homeLayoutLocked ? "Unlock the layout to move items." : "Drag items and tiles on the desktop to move them." }
+                Row {
+                    spacing: 14
+                    Toggle { text: "lock layout"; on: Theme.state.homeLayoutLocked; onFlip: Theme.state.homeLayoutLocked = !on }
+                    Act {
+                        icon: "\u{F0450}"
+                        text: "reset positions"
+                        enabled: !Theme.state.homeLayoutLocked
+                        opacity: enabled ? 1 : 0.45
+                        onHit: Theme.state.homePositions = ({})
+                    }
                 }
             }
             Row {
@@ -303,10 +294,10 @@ PanelWindow {
                     Lb {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: !home.cur_ ? "empty · ↵ adds one" : `${home.cur_.id} · ${home.cur_.span} cell${home.cur_.span > 1 ? "s" : ""}${home.cur_.fits ? "" : " · off grid"}`
+                        text: !home.cur_ ? "empty · ↵ adds one" : `${home.cur_.id} · ${home.cur_.span} cell${home.cur_.span > 1 ? "s" : ""}${home.cur_.fits ? "" : " · free tile"}`
                     }
                     Item { width: 1; height: 40 }
-                    Lb { text: home.off.length ? `off grid · ${home.off.length}` : "everything fits" }
+                    Lb { text: home.off.length ? `free tiles · ${home.off.length}` : "all tiles in grid" }
                     Flow {
                         width: parent.width
                         spacing: 10
@@ -323,7 +314,6 @@ PanelWindow {
                 ids: Object.keys(Theme.kinds)
                 icons: root.icons
                 used: Theme.state.widgets
-                dim: home.off.map(c => c.id)
                 widths: Theme.kinds
                 onToggled: key => home.cur = root.flip("widgets", key, home.cur)
             }
@@ -342,8 +332,8 @@ PanelWindow {
             readonly property real at: Math.max(10, Math.min(10 + (Theme.state.deck.length - 1) * 104, 10 + from * 104 + dx))
             readonly property int to: Math.round((at - 10) / 104)
 
-            Row {
-                spacing: 40
+            Column {
+                spacing: 18
 
                 Mini {
                     // edges that catch the cursor: top -- deck, right -- quick settings
@@ -355,10 +345,10 @@ PanelWindow {
                         f: Theme.state.deckHover ? 1 : 0
                     }
                     Seg {
-                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                        width: 4
-                        height: 240
-                        n: 16
+                        anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 8 }
+                        width: Theme.state.quickCorner ? 10 : 4
+                        height: Theme.state.quickCorner ? 10 : parent.height * 0.8
+                        n: Theme.state.quickCorner ? 1 : 16
                         vertical: true
                         f: Theme.state.quickHover ? 1 : 0
                     }
@@ -447,11 +437,18 @@ PanelWindow {
                     }
                 }
 
-                Column {
+                Row {
                     spacing: 14
                     Toggle { width: 200; text: "deck · hover"; on: Theme.state.deckHover; onFlip: Theme.state.deckHover = !Theme.state.deckHover }
-                    Toggle { width: 200; text: "quick · hover"; on: Theme.state.quickHover; onFlip: Theme.state.quickHover = !Theme.state.quickHover }
-                    Lb { topPadding: 6; text: "bottom edge · right edge"; px: 10 }
+                    Pick {
+                        label: "quick hover"
+                        opts: ["off", "corner", "edge"]
+                        cur: !Theme.state.quickHover ? 0 : Theme.state.quickCorner ? 1 : 2
+                        onPicked: i => {
+                            if (i !== 0) Theme.state.quickCorner = i === 1;
+                            Theme.state.quickHover = i !== 0;
+                        }
+                    }
                 }
             }
 

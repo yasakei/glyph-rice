@@ -108,30 +108,16 @@ PanelWindow {
             Meta { icon: "\u{F02CB}"; text: `${root.buds?.name ?? ""} · ${Math.round((root.buds?.battery ?? 0) * 100)}%` }
         }
 
-        // bento: cells 220, gap 20, 3x3 grid. Which widgets and in what order -- Theme.state.widgets (settings), widths --
-        // Theme.kinds. We place left to right: does not fit in a row -- next row, does not fit in three rows -- not shown.
-        // A square with 40 rounding or a circle -- no other shapes
+        // Start with the right-hand grid. Extra tiles start at the bottom left and can be dragged anywhere.
         Repeater {
             id: bento
-            model: {
-                const out = [];
-                let r = 0, c = 0;
-                for (const id of Theme.state.widgets ?? []) {
-                    const w = Theme.kinds[id];
-                    if (!w) continue;
-                    if (c + w > 3) { r++; c = 0; }
-                    if (r > 2) break;
-                    out.push({ id, x: 1140 + c * 240, y: 150 + r * 240 });
-                    c += w;
-                }
-                return out;
-            }
+            model: Theme.homeCells
             HomeItem {
                 id: tile
                 required property var modelData
                 layoutKey: "tile-" + modelData.id
-                defaultX: modelData.x
-                defaultY: modelData.y
+                defaultX: (modelData.fits ? 1140 : 100) + modelData.col * 240
+                defaultY: modelData.fits ? 150 + modelData.row * 240 : stage.height - (modelData.row - 2) * 240
                 Loader {
                     sourceComponent: ({ weather: weatherW, calendar: calendarW, cpu: cpuW, ram: ramW, gpu: gpuW, disk: diskW,
                                         battery: batteryW, buds: budsW, player: playerW, system: systemW, cat: catW, cava: cavaW })[tile.modelData.id] ?? null

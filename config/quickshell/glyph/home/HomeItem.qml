@@ -29,13 +29,14 @@ Item {
     DragHandler {
         id: drag
         target: null
+        enabled: !Theme.state.homeLayoutLocked
         cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onActiveTranslationChanged: if (active) root.offset = Qt.point(activeTranslation.x / Theme.s, activeTranslation.y / Theme.s)
         onActiveChanged: {
             if (active) {
                 root.offset = Qt.point(0, 0);
                 root.start = Qt.point(root.clamp(root.restingX, root.minX, root.maxX), root.clamp(root.restingY, 0, root.maxY));
-            } else {
+            } else if (enabled) {
                 const positions = Object.assign({}, Theme.state.homePositions);
                 positions[root.layoutKey] = {
                     x: (root.dragX() - root.minX) / Math.max(1, root.maxX - root.minX),

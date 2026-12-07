@@ -3,8 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 
-// hot edge: the cursor lingered at the right edge -- quick settings slide out (Quick.peek). A 2px strip over the bottom 80%:
-// it barely touches the top corner and scrollbars at the edge
+// Dwell on the configured bottom-right corner or right-edge strip to open Quick Settings.
 PanelWindow {
     id: root
 
@@ -12,13 +11,13 @@ PanelWindow {
 
     visible: Theme.state.quickHover
     anchors { right: true; bottom: true }
-    implicitWidth: 2
-    implicitHeight: Math.round(screen.height * 0.8)
+    implicitWidth: Theme.quickHotWidth
+    implicitHeight: Theme.quickHotHeight(screen.height)
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "glyph-hot"
 
     HoverHandler { id: hov; onHoveredChanged: hovered ? dwell.restart() : dwell.stop() }
-    Timer { id: dwell; interval: 150; onTriggered: if (hov.hovered && Theme.canHover()) root.triggered() }
+    Timer { id: dwell; interval: 150; onTriggered: if (root.visible && hov.hovered && Theme.canHover()) root.triggered() }
 }

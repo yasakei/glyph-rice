@@ -209,7 +209,7 @@ Scope {
                         Chip {
                             required property string modelData
                             required property int index
-                            text: modelData
+                            text: ["Pen", "Arrow", "Box", "Pixelate", "Text"][index]
                             on: index === root.tool
                             onClicked: { root.commitWord(); root.tool = index; }
                         }
@@ -265,13 +265,14 @@ Scope {
                 }
                 Pill {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 36
-                    pad: 22
-                    spacing: 28
-                    Repeater {
-                        model: ["p a r b t tool", "1–4 ink", "[ ] size", "ctrl+z undo", "↵ save · copy", "esc discard"]
-                        Lb { required property string modelData; text: modelData; px: 10 }
+                    spacing: 6
+                    Chip {
+                        text: "Undo"
+                        enabled: root.marks.length > 0
+                        onClicked: root.marks = root.marks.slice(0, -1)
                     }
+                    Chip { text: "Close"; onClicked: root.close() }
+                    Chip { text: "Save & copy"; on: true; onClicked: root.save() }
                 }
             }
         }

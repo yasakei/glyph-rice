@@ -7,18 +7,18 @@ import Quickshell.Wayland
 import qs
 import qs.components
 
-// screenshot: the screen freezes (grim to a file, the frame under the overlay) and dims; region -- a white 1px frame with dots at the corners
-// and Doto size, a magnifier at the cursor -- pixels as dots in a circle and the color. Modes -- chips in the pill at the bottom.
-// Shot: the frame flashes white (recording -- red), the snapshot is already in the clipboard and the folder, a card in the corner; click -- edit (Editor)
+// Freeze the focused output before showing the capture controls.
 Scope {
     id: root
 
-    readonly property var modes: ["region", "window", "screen", "record"]
-    readonly property var delays: [0, 3, 13]
+    readonly property var modes: ["Area", "Window", "Full screen", "Record"]
+    readonly property var delays: [0, 3, 10]
     readonly property string run: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
 
     property int mode: 0
     property int delay: 0
+    property bool zoom: true
+    property bool copied: false
     property string frozen: ""
     property var scr: null
     // everything below is in layout pixels (Stage); logical = x Theme.s, frame = x k
@@ -40,18 +40,33 @@ Scope {
     property bool shotRec: false
 
     function open() {
-        if (aim.visible) return;
+        if (aim.visible || freeze.running || take.running) return;
+        fx.stop();
+        fired.visible = false;
         const mon = Hyprland.focusedMonitor;
         scr = Quickshell.screens.find(s => s.name === mon?.name) ?? Quickshell.screens[0];
         Hyprland.refreshToplevels();
-        picker.unloadImage(frozenImg.source); // the canvas holds the frame in memory until we unload it
-        freeze.next = `${run}/glyph-frozen-${Date.now()}.ppm`; // ponytail: ppm without compression -- grim 90 ms vs 450 for png
-        freeze.exec(["sh", "-c", 'rm -f "$3"/glyph-frozen-*; grim -t ppm -o "$1" "$2" && echo ok', "sh", scr.name, freeze.next, run]);
+        if (!scr) return;
+        freeze.exec(["sh", "-c", `f=$(mktemp "$1/glyph-frozen-XXXXXXXX.ppm") || exit 1
+            if grim -t ppm -o "$2" "$f"; then
+                printf '%s' "$f"
+            else rm -f -- "$f"; exit 1; fi`, "sh", run, scr.name]);
     }
     function close() { aim.shown = false; }
+    function releaseFrame() {
+        if (!frozen || aim.visible || take.running) return;
+        picker.unloadImage(frozenImg.source);
+        Quickshell.execDetached(["rm", "-f", "--", frozen]);
+        frozen = "";
+    }
 
     function fire() {
-        const r = sel.width > 2 && sel.height > 2 ? sel : Qt.rect(0, 0, stage.width, stage.height);
+        if (!aim.shown || frozenImg.status !== Image.Ready || take.running) return;
+        const source = mode === 3 && !drag.width ? Qt.rect(0, 0, stage.width, stage.height) : sel;
+        const left = Math.max(0, source.x), top = Math.max(0, source.y);
+        const r = Qt.rect(left, top, Math.min(stage.width, source.x + source.width) - left,
+                          Math.min(stage.height, source.y + source.height) - top);
+        if (r.width <= 2 || r.height <= 2) return;
         const full = r.width === stage.width && r.height === stage.height;
         const s = Theme.s, w = Math.round(r.width * s), h = Math.round(r.height * s);
         const x = Math.round(scr.x + r.x * s), y = Math.round(scr.y + r.y * s);
@@ -64,7 +79,7 @@ Scope {
         aim.shown = false;
         if (shotRec) {
             const g = full ? `-w ${scr.name}` : `-w region -region ${w}x${h}+${x}+${y}`;
-            Quickshell.execDetached(["sh", "-c", `sleep ${delay}; notify-send -a "shot · rec" "Recording." "ctrl+alt+r -- stop"; `
+            Quickshell.execDetached(["sh", "-c", `sleep ${delays[delay]}; notify-send -a "shot · rec" "Recording." "ctrl+alt+r -- stop"; `
                 + `gpu-screen-recorder ${g} ${Sys.recArgs()} -o "$(xdg-user-dir VIDEOS)/rec-$(date +%F_%H-%M-%S).mp4"`]);
             return fx.restart();
         }
@@ -72,20 +87,23 @@ Scope {
         // vips, unlike magick, fails on a frame border one pixel past the edge -- fractional scale, so we clamp
         const cx = Math.round(r.x * k), cy = Math.round(r.y * k);
         const crop = `${cx} ${cy} ${Math.min(Math.round(r.width * k), frozenImg.sourceSize.width - cx)} ${Math.min(Math.round(r.height * k), frozenImg.sourceSize.height - cy)}`;
-        take.exec(["sh", "-c", `d="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d"; f="$d/shot-$(date +%F_%H-%M-%S).png"
-            if [ "$1" = 0 ]; then vips crop "$4" "$f[compression=1]" $2 2>/dev/null; else sleep "$1"; grim -g "$3" "$f"; fi \
-                && wl-copy -t image/png < "$f" && printf '%s' "$f"`,
-            "sh", String(delay), crop, `${x},${y} ${w}x${h}`, frozen]);
+        take.exec(["sh", "-c", `d="$(xdg-user-dir PICTURES)/shots"; mkdir -p "$d" || exit 1
+            f=$(mktemp "$d/shot-$(date +%F_%H-%M-%S)-XXXXXX.png") || exit 1
+            if [ "$1" = 0 ]; then vips crop "$4" "$f[compression=1]" $2; else sleep "$1" && grim -g "$3" "$f"; fi || { rm -f -- "$f"; exit 1; }
+            printf '%s' "$f"
+            wl-copy -t image/png < "$f" >/dev/null 2>&1 || exit 2`,
+            "sh", String(delays[delay]), crop, `${x},${y} ${w}x${h}`, frozen]);
     }
 
     Process {
         id: freeze
-        property string next
+        onExited: code => { if (code !== 0) root.report("Could not capture this screen"); }
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!text.trim()) return;
-                root.frozen = freeze.next; // only now: the file is fully written
+                root.frozen = text; // only now: the file is fully written
                 root.mode = 0;
+                root.delay = 0;
                 root.drag = Qt.rect(0, 0, 0, 0);
                 const s = Theme.s;
                 root.wins = Hyprland.toplevels.values
@@ -101,14 +119,20 @@ Scope {
     }
     Process {
         id: take
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!text) return;
-                root.shot = text;
-                fx.restart();
+        stdout: StdioCollector { id: result; waitForEnd: true }
+        onExited: code => {
+            Qt.callLater(root.releaseFrame);
+            if ((code !== 0 && code !== 2) || !result.text) {
+                root.report("Could not save the screenshot");
+                return;
             }
+            root.shot = result.text;
+            root.copied = code === 0;
+            fx.restart();
         }
     }
+
+    function report(message) { Quickshell.execDetached(["notify-send", "-a", "Screenshot", message]); }
 
     Editor { id: editor }
 
@@ -124,6 +148,7 @@ Scope {
 
         screen: root.scr
         visible: t > 0
+        onVisibleChanged: if (!visible) Qt.callLater(root.releaseFrame)
         anchors { left: true; right: true; top: true; bottom: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
@@ -141,6 +166,7 @@ Scope {
                 else if (e.key === Qt.Key_Space) root.mode = 1;
                 else if (e.key === Qt.Key_Tab) root.mode = (root.mode + 1) % 4;
                 else if (e.key === Qt.Key_Backtab) root.mode = (root.mode + 3) % 4;
+                else if (e.key === Qt.Key_M) root.zoom = !root.zoom;
                 else if (e.key === Qt.Key_T) root.delay = (root.delay + 1) % 3;
                 else return;
                 e.accepted = true;
@@ -156,7 +182,7 @@ Scope {
             Item {
                 anchors.fill: parent
                 opacity: aim.t
-                readonly property color c: Theme.fade(Theme.bg, root.sel.width ? 0.74 : 0.35)
+                readonly property color c: Theme.fade(Theme.bg, root.sel.width ? 0.66 : 0.32)
                 readonly property rect r: root.sel.width ? root.sel : Qt.rect(0, 0, 0, 0)
                 Rectangle { width: parent.width; height: parent.r.y; color: parent.c }
                 Rectangle { y: parent.r.y + parent.r.height; width: parent.width; height: parent.height - y; color: parent.c }
@@ -164,11 +190,14 @@ Scope {
                 Rectangle { x: parent.r.x + parent.r.width; y: parent.r.y; width: parent.width - x; height: parent.r.height; color: parent.c }
             }
 
-            // crosshair -- dotted line across the whole screen
-            Dots { y: Math.round(root.my) - 4; width: parent.width; height: 8; opacity: 0.5 * aim.t }
-            Dots { x: Math.round(root.mx) - 4; width: 8; height: parent.height; opacity: 0.5 * aim.t }
+            Item {
+                anchors.fill: parent
+                visible: selection.containsMouse && root.mode !== 2
+                opacity: 0.5 * aim.t
+                Dots { y: Math.round(root.my) - 4; width: parent.width; height: 8 }
+                Dots { x: Math.round(root.mx) - 4; width: 8; height: parent.height }
+            }
 
-            // frame: 1px White, thirds as dots, dots at the corners; mode and size on top
             Item {
                 id: vf
                 visible: root.sel.width > 0
@@ -184,8 +213,10 @@ Scope {
                     Item {
                         required property int index
                         anchors.fill: parent
-                        Dots { x: parent.width * (index + 1) / 3 - 4; width: 8; height: parent.height; opacity: 0.3 }
-                        Dots { y: parent.height * (index + 1) / 3 - 4; width: parent.width; height: 8; opacity: 0.3 }
+                        visible: vf.width > 90 && vf.height > 90 && root.mode !== 2
+                        opacity: 0.32
+                        Dots { x: parent.width * (index + 1) / 3 - 4; width: 8; height: parent.height }
+                        Dots { y: parent.height * (index + 1) / 3 - 4; width: parent.width; height: 8 }
                     }
                 }
                 Repeater {
@@ -201,32 +232,26 @@ Scope {
                     }
                 }
 
-                // above the frame; at the top edge -- inside
-                Item {
-                    y: vf.y > 70 ? -height - 18 : 18
-                    width: parent.width
-                    height: dims.height
-                    Row {
-                        x: 2
-                        anchors.bottom: parent.bottom
-                        spacing: 10
-                        // recording -- red dot: the only "live" thing on screen
-                        Rectangle { visible: root.mode === 3; anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: Theme.red }
-                        Lb { text: root.modes[root.mode]; color: Theme.fg }
+                Pill {
+                    visible: root.mode !== 2 && vf.width > 0 && vf.height > 0
+                    height: 44
+                    pad: 16
+                    spacing: 8
+                    x: Math.max(-vf.x, Math.min(vf.width - width, stage.width - vf.x - width))
+                    y: vf.y > height + 8 ? -height - 8 : 8
+                    Num {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: `${Math.round(vf.width * root.k)} × ${Math.round(vf.height * root.k)}`
+                        font.pixelSize: 32
                     }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 2
-                        spacing: 14
-                        Lb { anchors.bottom: parent.bottom; text: `${Math.round(root.sel.width * root.k)}×${Math.round(root.sel.height * root.k)} px` }
-                        Num { id: dims; text: `${Math.round(root.sel.width * Theme.s)}×${Math.round(root.sel.height * Theme.s)}` }
-                    }
+                    Lb { anchors.verticalCenter: parent.verticalCenter; text: "px"; color: Theme.grey }
                 }
             }
 
             // magnifier: pixels under the cursor x12, each -- a dot (Dm with a one-pixel step), coordinates and color below
             Item {
                 id: loupe
+                visible: selection.containsMouse && root.zoom && (root.mode === 0 || root.mode === 3)
                 readonly property int px: Math.floor(root.mx * root.k)
                 readonly property int py: Math.floor(root.my * root.k)
                 readonly property int zoom: 12
@@ -247,12 +272,13 @@ Scope {
                     onImageLoaded: requestPaint()
                     onPaint: {
                         const g = getContext("2d"), src = frozenImg.source.toString();
+                        if (!src) return;
                         if (!isImageLoaded(src)) return loadImage(src);
                         g.drawImage(src, loupe.px, loupe.py, 1, 1, 0, 0, 1, 1);
                         const d = g.getImageData(0, 0, 1, 1).data;
                         hex = "#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
                     }
-                    Connections { target: loupe; function onPxChanged() { picker.requestPaint(); } function onPyChanged() { picker.requestPaint(); } }
+                    Connections { target: loupe; function onPxChanged() { if (loupe.visible) picker.requestPaint(); } function onPyChanged() { if (loupe.visible) picker.requestPaint(); } }
                 }
 
                 Rectangle { x: 6; y: 6; width: 168; height: 168; radius: 84; color: Theme.bg }
@@ -288,34 +314,46 @@ Scope {
             }
 
             MouseArea {
+                id: selection
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.CrossCursor
                 property point from
+                function updateArea(x, y) {
+                    root.drag = Qt.rect(Math.min(from.x, x), Math.min(from.y, y), Math.abs(x - from.x), Math.abs(y - from.y));
+                }
                 onPositionChanged: e => {
                     root.mx = e.x;
                     root.my = e.y;
-                    if (pressed && (root.mode === 0 || root.mode === 3))
-                        root.drag = Qt.rect(Math.min(from.x, e.x), Math.min(from.y, e.y), Math.abs(e.x - from.x), Math.abs(e.y - from.y));
+                    if (pressedButtons & Qt.LeftButton && (root.mode === 0 || root.mode === 3)) updateArea(e.x, e.y);
                 }
                 onPressed: e => {
-                    if (root.mode === 1 || root.mode === 2) return root.fire(); // window or screen -- capture on click
+                    if (e.button === Qt.RightButton) { root.close(); return; }
+                    root.mx = e.x;
+                    root.my = e.y;
                     from = Qt.point(e.x, e.y);
-                    root.drag = Qt.rect(e.x, e.y, 0, 0);
+                    if (root.mode === 0 || root.mode === 3) updateArea(e.x, e.y);
+                }
+                onReleased: e => {
+                    if (e.button !== Qt.LeftButton) return;
+                    if (root.mode === 0 || root.mode === 3) updateArea(e.x, e.y);
+                    if (root.mode !== 3) root.fire();
                 }
             }
 
-            // modes and timer -- chips in the pill, keys below it; they slide in from the bottom
             Column {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 44 - 24 * (1 - aim.t) }
-                opacity: aim.t
-                spacing: 12
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 36 }
+                visible: !selection.pressed
+                spacing: 10
+
                 Pill {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 6
+                    spacing: 4
                     Repeater {
                         model: root.modes
                         Chip {
+                            captureStyle: true
                             required property string modelData
                             required property int index
                             text: modelData
@@ -323,22 +361,47 @@ Scope {
                             onClicked: root.mode = index
                         }
                     }
-                    Item { width: 18; height: 36; Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.mute } }
+                    Item {
+                        width: 12; height: 38
+                        Rectangle { anchors.centerIn: parent; width: 4; height: 4; radius: 2; color: Theme.mute }
+                    }
                     Chip {
-                        text: root.delay ? `${root.delays[root.delay]}s` : "timer"
+                        captureStyle: true
+                        text: root.delay ? `Timer ${root.delays[root.delay]}s` : "Timer off"
                         on: root.delay > 0
-                        onClicked: root.delay = (root.delay + 1) % 3
+                        onClicked: root.delay = (root.delay + 1) % root.delays.length
                     }
                 }
+
                 Pill {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height: 36
-                    pad: 22
-                    spacing: 28
-                    Repeater {
-                        model: ["drag select", "space window", "tab mode", "t timer", "↵ capture", "esc cancel"]
-                        Lb { required property string modelData; text: modelData; px: 10 }
+                    height: 46
+                    spacing: 6
+                    pad: 8
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        leftPadding: 12
+                        rightPadding: 8
+                        text: ["Drag and release to capture", "Click a window to capture", "Entire screen selected",
+                               root.drag.width > 2 ? "Area selected" : "Drag an area or record this screen"][root.mode]
+                        font { family: Theme.ui; pixelSize: 17 }
+                        color: Theme.fg
                     }
+                    Chip {
+                        captureStyle: true
+                        visible: root.mode === 0 || root.mode === 3
+                        text: "Zoom"
+                        on: root.zoom
+                        onClicked: root.zoom = !root.zoom
+                    }
+                    Chip {
+                        captureStyle: true
+                        visible: root.mode === 2 || root.mode === 3
+                        text: root.mode === 3 ? "Start recording" : "Capture screen"
+                        on: true
+                        onClicked: root.fire()
+                    }
+                    Chip { captureStyle: true; text: "Cancel"; onClicked: root.close() }
                 }
             }
         }
@@ -422,7 +485,12 @@ Scope {
                         Num { id: cdims; x: 8; text: root.shotDims; font.pixelSize: 30 }
                         Lb { anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom } text: root.shotWhat; px: 11 }
                     }
-                    Lb { x: 8; text: "copied · click to edit"; px: 10; color: Theme.mute }
+                    Text {
+                        x: 8
+                        text: root.copied ? "Saved & copied   ·   Click to edit" : "Saved to shots   ·   Click to edit"
+                        color: Theme.fg
+                        font { family: Theme.ui; pixelSize: 19; weight: Font.DemiBold }
+                    }
                 }
                 Rectangle { id: thumbMask; width: 328; height: 184; radius: 24; visible: false; layer.enabled: true }
 
@@ -439,7 +507,7 @@ Scope {
                 NumberAnimation { target: flash; property: "opacity"; from: 1; to: 0; duration: 900; easing.type: Easing.OutQuad }
                 NumberAnimation { target: card; property: "t"; from: 0; to: 1; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
             }
-            PauseAnimation { duration: 2200 }
+            PauseAnimation { duration: 4500 }
             NumberAnimation { target: card; property: "t"; to: 0; duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide }
             PropertyAction { target: fired; property: "visible"; value: false }
         }
