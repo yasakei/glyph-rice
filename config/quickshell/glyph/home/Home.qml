@@ -29,7 +29,7 @@ PanelWindow {
 
     // blinking colon -- two frames per second, not an animation on every vsync
     property bool dim: false
-    Timer { running: root.home && Theme.state.blink; interval: 500; repeat: true; onTriggered: root.dim = !root.dim }
+    Timer { running: root.home && homeClock.visible && Theme.state.blink; interval: 500; repeat: true; onTriggered: root.dim = !root.dim }
 
     readonly property var player: Media.player
     readonly property var buds: Bluetooth.devices.values.find(d => d.connected && d.batteryAvailable) ?? null
@@ -49,35 +49,63 @@ PanelWindow {
     Stage {
         id: stage
 
-        Row {
-            x: 182
-            y: 150
-            Num { text: Theme.hh(clock.date); font.pixelSize: 300 }
-            Num { text: ":"; font.pixelSize: 300; opacity: Theme.state.blink && root.dim ? 0.2 : 1 }
-            Num { text: Qt.formatTime(clock.date, "mm"); font.pixelSize: 300 }
+        HomeItem {
+            id: homeClock
+            layoutKey: "clock"
+            visible: !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: 182
+            defaultY: 150
+            Row {
+                Num { text: Theme.hh(clock.date); font.pixelSize: 300 }
+                Num { text: ":"; font.pixelSize: 300; opacity: Theme.state.blink && root.dim ? 0.2 : 1 }
+                Num { text: Qt.formatTime(clock.date, "mm"); font.pixelSize: 300 }
+            }
         }
-        Lb {
-            x: 190
-            y: 448
-            text: `${root.en.toString(clock.date, "dddd · d MMMM")} · week ${root.week(clock.date)}`
-            px: 14
+        HomeItem {
+            layoutKey: "date"
+            visible: !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: 190
+            defaultY: 448
+            Lb {
+                text: `${root.en.toString(clock.date, "dddd · d MMMM")} · week ${root.week(clock.date)}`
+                px: 14
+            }
         }
-        Text {
-            x: 188
-            y: 560
-            textFormat: Text.StyledText
-            text: `${root.hello},<br><font color="${Theme.grey}">${Theme.state.name || Quickshell.env("USER")}.</font>`
-            font { family: Theme.ui; pixelSize: 54; weight: Font.Light; letterSpacing: -1 }
-            lineHeight: 1.1
-            color: Theme.fg
+        HomeItem {
+            layoutKey: "greeting"
+            visible: !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: 188
+            defaultY: 560
+            Text {
+                textFormat: Text.StyledText
+                text: `${root.hello},<br><font color="${Theme.grey}">${Theme.state.name || Quickshell.env("USER")}.</font>`
+                font { family: Theme.ui; pixelSize: 54; weight: Font.Light; letterSpacing: -1 }
+                lineHeight: 1.1
+                color: Theme.fg
+            }
         }
-        Row {
-            x: 190
-            y: 700
-            spacing: 28
+        HomeItem {
+            id: notices
+            layoutKey: "notifications"
+            visible: !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: 190
+            defaultY: 700
             Meta { icon: "\u{F009A}"; text: `${Notes.list.length} notifications` }
-            Meta { visible: Weather.ok; icon: Weather.glyph(Weather.now?.code ?? 0, Weather.now?.day); text: `${Math.round(Weather.now?.temp ?? 0)}° ${Weather.name(Weather.now?.code)}` }
-            Meta { visible: !!root.buds; icon: "\u{F02CB}"; text: `${root.buds?.name ?? ""} · ${Math.round((root.buds?.battery ?? 0) * 100)}%` }
+        }
+        HomeItem {
+            id: sky
+            layoutKey: "weather"
+            visible: Weather.ok && !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: notices.defaultX + (notices.visible ? notices.width + 28 : 0)
+            defaultY: 700
+            Meta { icon: Weather.glyph(Weather.now?.code ?? 0, Weather.now?.day); text: `${Math.round(Weather.now?.temp ?? 0)}° ${Weather.name(Weather.now?.code)}` }
+        }
+        HomeItem {
+            layoutKey: "headphones"
+            visible: !!root.buds && !Theme.state.hiddenHomeItems.includes(layoutKey)
+            defaultX: sky.defaultX + (sky.visible ? sky.width + 28 : 0)
+            defaultY: 700
+            Meta { icon: "\u{F02CB}"; text: `${root.buds?.name ?? ""} · ${Math.round((root.buds?.battery ?? 0) * 100)}%` }
         }
 
         // bento: cells 220, gap 20, 3x3 grid. Which widgets and in what order -- Theme.state.widgets (settings), widths --
@@ -98,12 +126,16 @@ PanelWindow {
                 }
                 return out;
             }
-            Loader {
+            HomeItem {
+                id: tile
                 required property var modelData
-                x: modelData.x
-                y: modelData.y
-                sourceComponent: ({ weather: weatherW, calendar: calendarW, cpu: cpuW, ram: ramW, gpu: gpuW, disk: diskW,
-                                    battery: batteryW, buds: budsW, player: playerW, system: systemW, cat: catW, cava: cavaW })[modelData.id] ?? null
+                layoutKey: "tile-" + modelData.id
+                defaultX: modelData.x
+                defaultY: modelData.y
+                Loader {
+                    sourceComponent: ({ weather: weatherW, calendar: calendarW, cpu: cpuW, ram: ramW, gpu: gpuW, disk: diskW,
+                                        battery: batteryW, buds: budsW, player: playerW, system: systemW, cat: catW, cava: cavaW })[tile.modelData.id] ?? null
+                }
             }
         }
 

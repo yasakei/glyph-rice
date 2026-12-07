@@ -198,7 +198,7 @@ PanelWindow {
             spacing: 34
             Lb { text: "↑↓ section" }
             Lb { text: "tab · ←→ change" }
-            Lb { visible: !!text; text: root.hints[root.sel] }
+            Lb { visible: !!text; text: root.sel === 0 && !home.showTiles ? "" : root.hints[root.sel] }
             Lb { text: "esc close"; TapHandler { onTapped: root.close() } }
         }
 
@@ -207,7 +207,8 @@ PanelWindow {
         Page {
             id: home
             k: 0
-            caption: `home · bento 3 × 3 · ${used} of 9 cells`
+            property bool showTiles: false
+            caption: showTiles ? `home · bento 3 × 3 · ${used} of 9 cells` : "home · desktop layout"
             readonly property var cells: root.pack(Theme.state.widgets)
             readonly property var placed: cells.filter(c => c.fits)
             readonly property var off: cells.filter(c => !c.fits)
@@ -228,7 +229,38 @@ PanelWindow {
                 cur = root.move("widgets", i, hit ? hit.i : i < n ? n - 1 : n);
             }
 
+            Pick {
+                label: "home"
+                opts: ["desktop", "tiles"]
+                cur: home.showTiles ? 1 : 0
+                onPicked: i => home.showTiles = i === 1
+            }
+            Column {
+                visible: !home.showTiles
+                spacing: 24
+                Grid {
+                    columns: 3
+                    spacing: 12
+                    Repeater {
+                        model: ["clock", "date", "greeting", "notifications", "weather", "headphones"]
+                        Toggle {
+                            required property string modelData
+                            text: modelData
+                            width: 238
+                            on: !Theme.state.hiddenHomeItems.includes(modelData)
+                            onFlip: root.flip("hiddenHomeItems", modelData, 0)
+                        }
+                    }
+                }
+                Lb { text: "Drag items and tiles on the desktop to move them." }
+                Act {
+                    icon: "\u{F0450}"
+                    text: "reset positions"
+                    onHit: Theme.state.homePositions = ({})
+                }
+            }
             Row {
+                visible: home.showTiles
                 spacing: 60
 
                 Item {
@@ -287,6 +319,7 @@ PanelWindow {
             }
 
             Tray {
+                visible: home.showTiles
                 ids: Object.keys(Theme.kinds)
                 icons: root.icons
                 used: Theme.state.widgets

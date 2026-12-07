@@ -153,6 +153,8 @@ Singleton {
             property int unread: 0    // for the lock
             // ---- what the settings (prefs) change ----
             property var widgets: ["weather", "calendar", "cpu", "player", "buds", "system"] // home bento in order, see kinds
+            property var hiddenHomeItems: []
+            property var homePositions: ({})
             property bool clock24: true
             property bool blink: true      // clock colon blinks
             property string name: ""       // in the greeting; empty -- $USER
